@@ -2,13 +2,15 @@
 
 Personalizações que usamos por cima do [Omnigent](https://pypi.org/project/omnigent/) **0.26.0**.
 
-> **Este repositório não é o código do Omnigent.** O Omnigent é instalado normalmente, e aqui ficam só as nossas mudanças: um patch que altera seis arquivos do pacote instalado, mais alguns scripts. Projeto pessoal, sem vínculo com os autores do Omnigent.
+> **Este repositório não é o código do Omnigent.** O Omnigent é instalado normalmente, e aqui ficam só as nossas mudanças: um patch que altera sete arquivos do pacote instalado, mais alguns scripts. Projeto pessoal, sem vínculo com os autores do Omnigent.
 
 ## O que muda em relação ao original
 
 | Mudança | Omnigent 0.26.0 original | Com este repositório |
 |---|---|---|
 | Passar a conversa para outro agente pelo campo de mensagem | Só pelo menu ⋯ → Bifurcar | **Trocar de agente…** no menu do modelo e no do host |
+| Saber quais agentes estão prontos ao trocar | A lista mostra todos, sem distinção | **✓** verde nos conectados; nos outros, "não instalado", "falta conectar" etc., conforme o host escolhido |
+| Instalar e conectar agentes em Configurações > Harnesses | Desligado (`harness_install`) | Ligado |
 | Bifurcar uma sessão (ex.: Claude) para o Antigravity | O histórico aparece na tela, mas o agente começa sem contexto | O agente recebe a conversa anterior |
 | Trocar de máquina uma sessão do Antigravity | A conversa fica na máquina antiga | O histórico é reenviado na máquina nova |
 | Respostas do `agy` 1.6 na interface | Não aparecem: o `agy` passou a usar HTTP local e o Omnigent só tenta HTTPS | Aparecem; HTTPS continua funcionando |
@@ -24,6 +26,9 @@ A tradução pt-BR da interface, a aba **Uso** e a instalação completa no WSL 
 
 - **Trocar de máquina:** no campo de mensagem, clique no nome do host e em **Trocar de host…**. A sessão continua a mesma.
 - **Passar para o Antigravity (ou outro agente):** no campo de mensagem, clique no modelo (ex.: "Opus") ou no host, depois em **Trocar de agente…**, e escolha em **Agente**. É criada uma sessão nova com o histórico, e a original fica intacta. O Omnigent não permite trocar o agente dentro da mesma sessão.
+- **Instalar ou conectar um agente:** em **Configurações > Harnesses**, escolha a máquina e o agente.
+  - Instalação por clique: Claude Code, Codex, OpenCode, Pi e Qwen Code.
+  - Os demais (Devin, Cursor, Hermes etc.) precisam ser instalados pelo terminal.
 - **Adicionar outra conta do Claude como máquina:**
   ```bash
   ia-wsl-claude-perfil claude-2   # cria a máquina
@@ -46,7 +51,7 @@ O instalador não reinicia nada. Para as mudanças valerem, rode o comando abaix
 systemctl --user restart omnigent.service omnigent-host.service 'omnigent-host@*.service'
 ```
 
-- **Desfazer o patch:** `./instalar.sh --reverter` e reinicie. Os scripts continuam instalados; os que foram substituídos ficam salvos como `.bak`.
+- **Desfazer o patch e a opção de instalar agentes:** `./instalar.sh --reverter` e reinicie. Os scripts continuam instalados; os que foram substituídos ficam salvos como `.bak`.
 - **Depois de reinstalar o Omnigent:** rode `./instalar.sh` de novo.
 - **Depois de rodar `ia-wsl-patch-ui`** (tradução): rode `./instalar.sh` de novo, porque ele refaz a interface sem a opção "Trocar de agente…".
 - **Outra versão do Omnigent:** o patch se recusa a rodar e não altera nada. Ele precisa ser revisto para cada versão.
@@ -64,7 +69,9 @@ Em 21/12/2026, numa cópia isolada do Omnigent 0.26.0 com o `agy` 1.6.1 real:
 - Depois da bifurcação de uma sessão do Claude, o Antigravity lembrou uma informação que só existia no histórico, e a resposta apareceu na sessão.
 - Depois da troca de máquina, ele manteve o contexto da conversa. As duas máquinas eram hosts no mesmo computador.
 - "Trocar de agente…" abriu a janela pelos dois menus, e a sessão nova foi criada com o Antigravity (Chrome).
-- `--reverter` devolveu os seis arquivos exatamente como eram.
+- O ✓ e os avisos mudaram conforme o host escolhido na janela (dois hosts).
+- O Pi foi instalado pela rota que a interface usa. O login de contas pela interface não foi testado.
+- `--reverter` devolveu os sete arquivos exatamente como eram.
 
 Não foi testada a troca de máquina em sessões do Claude nem a bifurcação para outros agentes.
 
@@ -76,7 +83,7 @@ Não foi testada a troca de máquina em sessões do Claude nem a bifurcação pa
 | `patches/troca-agente/apply.py` | Patch do Antigravity e da opção no menu (tudo ou nada, com backup) |
 | `bin/ia-wsl-claude-perfil` | Cria uma máquina extra para outra conta do Claude |
 | `bin/ia-wsl-host-run`, `bin/ia-wsl-login` | Versões dos scripts do IA-wsl com suporte a perfis |
-| `systemd/` | Serviços das máquinas extras |
+| `systemd/` | Serviços das máquinas extras e a opção de instalar agentes |
 
 Nenhum token, senha ou configuração de conta deve entrar aqui. Os logins ficam só na máquina.
 

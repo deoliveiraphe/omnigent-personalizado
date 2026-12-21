@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Instala (ou reverte) as personalizacoes do Omnigent. Nao reinicia nada.
 # Uso: ./instalar.sh             instala o patch, os scripts e as units
-#      ./instalar.sh --reverter  desfaz so o patch no pacote do Omnigent
+#      ./instalar.sh --reverter  desfaz o patch e desliga a instalacao de agentes pela interface
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 export PATH="$HOME/.local/bin:$PATH"
@@ -9,7 +9,9 @@ PKG="${OMNIGENT_PKG:-$(uv tool dir)/omnigent/lib/python3.12/site-packages/omnige
 [ -d "$PKG" ] || { echo "Omnigent nao encontrado em $PKG" >&2; exit 1; }
 
 case "${1:-}" in
-  --reverter) python3 -I patches/troca-agente/apply.py "$PKG" --revert ;;
+  --reverter) python3 -I patches/troca-agente/apply.py "$PKG" --revert
+    rm -f "$HOME/.config/systemd/user/omnigent.service.d/harness-install.conf"
+    systemctl --user daemon-reload ;;
   "")
     python3 -I patches/troca-agente/apply.py "$PKG"
     BIN="$HOME/.local/bin"; UD="$HOME/.config/systemd/user"; mkdir -p "$BIN" "$UD"
@@ -18,7 +20,8 @@ case "${1:-}" in
       if [ -f "$d" ] && ! cmp -s "$f" "$d"; then cp "$d" "$d.bak"; echo "backup: $d.bak"; fi
       install -m755 "$f" "$d"
     done
-    install -m644 systemd/* "$UD/"
+    install -m644 systemd/omnigent-* "$UD/"
+    install -Dm644 -t "$UD/omnigent.service.d" systemd/omnigent.service.d/harness-install.conf
     systemctl --user daemon-reload ;;
   *) sed -n '2,4p' "$0"; exit 2 ;;
 esac

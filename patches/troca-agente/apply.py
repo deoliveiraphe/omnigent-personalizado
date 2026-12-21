@@ -157,6 +157,24 @@ def _conversation_matches(''',
 
 def _conversation_matches(''')],
 
+"server/static/web-ui/assets/ForkSessionDialog-DtEC7cVE.js": [(
+# Estado de cada agente no host escolhido: certo verde = instalado e conectado.
+"var M=e(n(),1),N=t(),P=100;",
+"var M=e(n(),1),N=t(),P=100;function OmniEstado({harness:e,host:t}){let n=t?.configured_harnesses;"
+"if(!e||!n||!(e in n))return null;let r=n[e];"
+"return r===!0?(0,N.jsx)(`span`,{role:`img`,\"aria-label\":`Conectado`,title:`Conectado neste host`,"
+"\"data-testid\":`omni-conectado`,className:`font-semibold text-green-600 dark:text-green-400`,children:`✓`})"
+":(0,N.jsx)(`span`,{className:`text-xs text-muted-foreground`,children:"
+"({\"binary-missing\":`não instalado`,\"needs-auth\":`falta conectar`,\"version-too-low\":`desatualizado`,"
+"\"cli-unresponsive\":`não respondeu`})[r]??`não configurado`})}"), (
+"\"data-testid\":`fork-session-agent-option-same`,className:`text-sm`,children:[xn,",
+"\"data-testid\":`fork-session-agent-option-same`,className:`text-sm`,children:[xn,` `,"
+"(0,N.jsx)(OmniEstado,{harness:W?.harness,host:tn?.find(e=>e.host_id===F)}),"), ("Cn.map(e=>(0,N.jsx)(j,{value:e.id,\"data-testid\":`fork-session-agent-option-${e.id}`,className:`text-sm`,children:e.display_name},e.id))",
+"Cn.map(e=>(0,N.jsx)(j,{value:e.id,\"data-testid\":`fork-session-agent-option-${e.id}`,className:`text-sm`,children:(0,N.jsxs)(`span`,{className:`flex items-center gap-2`,children:[e.display_name,` `,"
+"(0,N.jsx)(OmniEstado,{harness:e.harness,host:tn?.find(e=>e.host_id===F)})]})},e.id))"), ("wn.map(e=>(0,N.jsx)(j,{value:e.id,\"data-testid\":`fork-session-agent-option-${e.id}`,className:`text-sm`,children:e.display_name},e.id))",
+"wn.map(e=>(0,N.jsx)(j,{value:e.id,\"data-testid\":`fork-session-agent-option-${e.id}`,className:`text-sm`,children:(0,N.jsxs)(`span`,{className:`flex items-center gap-2`,children:[e.display_name,` `,"
+"(0,N.jsx)(OmniEstado,{harness:e.harness,host:tn?.find(e=>e.host_id===F)})]})},e.id))")],
+
 "server/static/web-ui/assets/index-B49m9PLB.js": [(
 # Janela de bifurcar (ja existente) aberta a partir dos menus do campo de mensagem.
 "var wj=(0,Q.memo)(function({sessionId:e,",
