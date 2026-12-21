@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/icone.svg" width="128" alt="Ícone do Omnigent personalizado"></p>
+
 # Omnigent personalizado
 
 Personalizações que usamos por cima do [Omnigent](https://pypi.org/project/omnigent/) **0.26.0**.
@@ -84,6 +86,7 @@ Não foi testada a troca de máquina em sessões do Claude nem a bifurcação pa
 | `bin/ia-wsl-claude-perfil` | Cria uma máquina extra para outra conta do Claude |
 | `bin/ia-wsl-host-run`, `bin/ia-wsl-login` | Versões dos scripts do IA-wsl com suporte a perfis |
 | `systemd/` | Serviços das máquinas extras e a opção de instalar agentes |
+| `assets/` | Ícone e imagem de capa do repositório |
 
 Nenhum token, senha ou configuração de conta deve entrar aqui. Os logins ficam só na máquina.
 
