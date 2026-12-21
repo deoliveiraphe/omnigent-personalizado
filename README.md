@@ -4,7 +4,7 @@
 
 Personalizações que usamos por cima do [Omnigent](https://pypi.org/project/omnigent/) **0.26.0**.
 
-> **Este repositório não é o código do Omnigent.** O Omnigent é instalado normalmente, e aqui ficam só as nossas mudanças: um patch que altera sete arquivos do pacote instalado, mais alguns scripts. Projeto pessoal, sem vínculo com os autores do Omnigent.
+> **Este repositório não é o código do Omnigent.** O Omnigent é instalado normalmente, e aqui ficam só as nossas mudanças: um patch que altera nove arquivos do pacote instalado, mais alguns scripts. Projeto pessoal, sem vínculo com os autores do Omnigent.
 
 ## O que muda em relação ao original
 
@@ -12,6 +12,7 @@ Personalizações que usamos por cima do [Omnigent](https://pypi.org/project/omn
 |---|---|---|
 | Passar a conversa para outro agente pelo campo de mensagem | Só pelo menu ⋯ → Bifurcar | **Trocar de agente…** no menu do modelo e no do host |
 | Saber quais agentes estão prontos ao trocar | A lista mostra todos, sem distinção | **✓** verde nos conectados; nos outros, "não instalado", "falta conectar" etc., conforme o host escolhido |
+| Ordenar a lista de sessões | Escondido no filtro, em inglês, sem ordem por nome | Botão **Ordenar** na barra lateral: Atualização, Criação, **Nome (A–Z)** ou Manual. Menu do filtro em português |
 | Instalar e conectar agentes em Configurações > Harnesses | Desligado (`harness_install`) | Ligado |
 | Bifurcar uma sessão (ex.: Claude) para o Antigravity | O histórico aparece na tela, mas o agente começa sem contexto | O agente recebe a conversa anterior |
 | Usar o Antigravity numa pasta nova | O `agy` pergunta no terminal se você confia na pasta, e a primeira mensagem falha | A pasta da sessão já entra como confiável, só naquela sessão, como o Omnigent faz com o Claude |
@@ -29,6 +30,7 @@ A tradução pt-BR da interface, a aba **Uso** e a instalação completa no WSL 
 
 - **Trocar de máquina:** no campo de mensagem, clique no nome do host e em **Trocar de host…**. A sessão continua a mesma.
 - **Passar para o Antigravity (ou outro agente):** no campo de mensagem, clique no modelo (ex.: "Opus") ou no host, depois em **Trocar de agente…**, e escolha em **Agente**. É criada uma sessão nova com o histórico, e a original fica intacta. O Omnigent não permite trocar o agente dentro da mesma sessão.
+- **Ordenar as sessões:** na linha **Projetos** (ou **Sessões**) da barra lateral, clique em **Ordenar**. A escolha fica salva no navegador. As fixadas mantêm a própria ordem.
 - **Instalar ou conectar um agente:** em **Configurações > Harnesses**, escolha a máquina e o agente.
   - Instalação por clique: Claude Code, Codex, OpenCode, Pi e Qwen Code.
   - Os demais (Devin, Cursor, Hermes etc.) precisam ser instalados pelo terminal.
@@ -64,6 +66,7 @@ systemctl --user restart omnigent.service omnigent-host.service 'omnigent-host@*
 - **Confiança na pasta:** abrir uma sessão do Antigravity equivale a responder "Yes, I trust this folder" para a pasta escolhida. Não abra sessões em pastas com conteúdo de origem duvidosa.
 - **Histórico enviado:** só o texto das mensagens, sem as ações das ferramentas, limitado aos últimos 200 mil caracteres.
 - **`agy` se atualiza sozinho:** uma versão futura pode exigir novo ajuste. O teste foi feito com a 1.6.1.
+- **Nome (A–Z):** carrega todas as sessões para ordenar, até cerca de 500 por lista.
 
 ## O que foi testado
 
@@ -73,9 +76,10 @@ Em 21/12/2026, numa cópia isolada do Omnigent 0.26.0 com o `agy` 1.6.1 real:
 - Numa pasta nunca usada, a primeira mensagem foi entregue sem a pergunta de confiança.
 - Depois da troca de máquina, ele manteve o contexto da conversa. As duas máquinas eram hosts no mesmo computador.
 - "Trocar de agente…" abriu a janela pelos dois menus, e a sessão nova foi criada com o Antigravity (Chrome).
+- "Ordenar": nomes com acento e número na ordem certa, escolha mantida ao recarregar, e pasta com 30 sessões ordenada por inteiro (Chrome).
 - O ✓ e os avisos mudaram conforme o host escolhido na janela (dois hosts).
 - O Pi foi instalado pela rota que a interface usa. O login de contas pela interface não foi testado.
-- `--reverter` devolveu os sete arquivos exatamente como eram.
+- `--reverter` devolveu os nove arquivos exatamente como eram.
 
 Não foi testada a troca de máquina em sessões do Claude nem a bifurcação para outros agentes.
 

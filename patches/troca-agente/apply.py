@@ -176,7 +176,59 @@ def _conversation_matches(''')],
 "wn.map(e=>(0,N.jsx)(j,{value:e.id,\"data-testid\":`fork-session-agent-option-${e.id}`,className:`text-sm`,children:(0,N.jsxs)(`span`,{className:`flex items-center gap-2`,children:[e.display_name,` `,"
 "(0,N.jsx)(OmniEstado,{harness:e.harness,host:tn?.find(e=>e.host_id===F)})]})},e.id))")],
 
+"server/static/web-ui/assets/useSidebarData-gC2FxD1q.js": [(
+'He=[`updated`,`created`,`custom`]',
+'He=[`updated`,`created`,`name`,`custom`]'), (
+'function qe(e){return e.ordering===`custom`?',
+'function qe(e){return e.ordering===`name`?`updated`:e.ordering===`custom`?'), (
+'p=(0,V.useMemo)(()=>d.ordering===`custom`&&d.custom?',
+'p=(0,V.useMemo)(()=>d.ordering===`name`?{byName:!0}:d.ordering===`custom`&&d.custom?'), (
+',Le=(0,V.useMemo)(()=>x.data||b&&S.data?',
+',omniTudo=(0,V.useEffect)(()=>{p?.byName&&L&&!x.isFetching&&!S.isFetching&&!x.isError&&!S.isError&&T.length+E.length<500&&Fe()},[p,L,x.isFetching,S.isFetching,x.isError,S.isError,T,E,Fe]),Le=(0,V.useMemo)(()=>x.data||b&&S.data?'), ],
+"server/static/web-ui/assets/sessionsApi-D_w6Tw5q.js": [(
+'function ap(e,t,n,r=`updated_at`,i){',
+'var omniCmp=new Intl.Collator(`pt-BR`,{numeric:!0,sensitivity:`base`});function ap(e,t,n,r=`updated_at`,i){'), (
+'c=e=>{if(!i)return 0;let t=a?.get(',
+'c=e=>{if(!i||i.byName)return 0;let t=a?.get('), (
+'return[...e].sort((e,t)=>{let n=o(e),r=o(t),i=c(n),a=c(r);',
+'let omniN=i?.byName;return[...e].sort((e,t)=>{let n=o(e),r=o(t);if(omniN){let e=omniCmp.compare(tp(n),tp(r));if(e)return e}let i=c(n),a=c(r);'), (
+'function sp(e,t,n,r){',
+'function sp(e,t,n,r,omniB){'), (
+'ids:[...new Set(ap(t,n,r,op(e)).map(ip))]',
+'ids:[...new Set(ap(t,n,r,op(e),omniB?{byName:!0}:void 0).map(ip))]'), ],
 "server/static/web-ui/assets/index-B49m9PLB.js": [(
+'dp.map(e=>`${oW[V.grouping]} ${e}`)',
+'dp.map(e=>`${oW[V.grouping]}: ${omniQuando[e]??e}`)'), (
+'`${oW[V.grouping]} ${rp(V.grouping===`created`?e.created_at:ot?.get(e.id)??(Xe?.id===e.id?Xe.updatedAt:e.updated_at),v)}`',
+'`${oW[V.grouping]}: ${(e=>omniQuando[e]??e)(rp(V.grouping===`created`?e.created_at:ot?.get(e.id)??(Xe?.id===e.id?Xe.updatedAt:e.updated_at),v))}`'), (
+'oW={default:`Default`,status:`Status`,harness:`Harness`,created:`Created`,updated:`Updated`},sW={updated:`Updated`,created:`Created`,custom:`Custom`},cW={harness:`Harness`,project:`Project`,updated:`Updated`,environment:`Environment`,repo:`Repo`,branch:`Branch`}',
+'oW={default:`Padrão`,status:`Status`,harness:`Agente`,created:`Criação`,updated:`Atualização`},sW={updated:`Atualização`,created:`Criação`,name:`Nome (A–Z)`,custom:`Manual`},cW={harness:`Agente`,project:`Projeto`,updated:`Atualização`,environment:`Ambiente`,repo:`Repositório`,branch:`Branch`}'), (
+'menuLabel:`Archived`,settingLabel:`Lista de sessões: arquivadas`',
+'menuLabel:`Arquivadas`,settingLabel:`Lista de sessões: arquivadas`'), (
+'let s=a===null?`Filter sessions`:`Group, sort, and filter sessions`,',
+'let s=a===null?`Filtrar sessões`:`Agrupar, ordenar e filtrar sessões`,'), (
+'children:e===`mine`?`Me`:`Others`},e)),_=(0,$.jsx)(u$,{label:`Proprietário`,value:e===`all`?n?`Eu e outros`:`Me`:e===`mine`?`Me`:e===`shared`?`Others`:`None`,',
+'children:e===`mine`?`Eu`:`Outros`},e)),_=(0,$.jsx)(u$,{label:`Proprietário`,value:e===`all`?n?`Eu e outros`:`Eu`:e===`mine`?`Eu`:e===`shared`?`Outros`:`Nenhum`,'), (
+'children:[`Archived`,(0,$.jsx)(`span`,{"aria-hidden":!0,',
+'children:[`Arquivadas`,(0,$.jsx)(`span`,{"aria-hidden":!0,'), (
+'(0,$.jsx)(u$,{label:`Grouping`,',
+'(0,$.jsx)(u$,{label:`Agrupar por`,'), (
+'(0,$.jsx)(u$,{label:`Ordering`,',
+'(0,$.jsx)(u$,{label:`Ordenar por`,'), (
+'(0,$.jsx)(u$,{label:`Property visibility`,',
+'(0,$.jsx)(u$,{label:`Mostrar na linha`,'), (
+'"aria-label":`Back from ${e}`',
+'"aria-label":`Voltar de ${e}`'), (
+'var d$=(0,Q.memo)(function({value:e,',
+'var omniQuando={today:`hoje`,yesterday:`ontem`,"in the last 7 days":`últimos 7 dias`,"in the last 30 days":`últimos 30 dias`,earlier:`mais antigas`};function OmniOrdenar({view:e,onViewChange:t}){return(0,$.jsxs)(Wc,{children:[(0,$.jsx)(Vc,{asChild:!0,children:(0,$.jsxs)(Z,{type:`button`,variant:`ghost`,size:`xs`,"aria-label":`Ordenar sessões: ${sW[e.ordering]}`,title:`Ordenar sessões: ${sW[e.ordering]}`,"data-testid":`omni-ordenar`,className:`text-muted-foreground mobile-touch-target`,onClick:e=>e.stopPropagation(),children:[(0,$.jsx)(ti,{className:`size-3.5`}),`Ordenar`]})}),(0,$.jsx)(Gc,{align:`end`,className:`min-w-40 [&_[role=menuitemradio]]:text-ui`,children:(0,$.jsx)(Zc,{value:e.ordering,onValueChange:e=>t({ordering:e}),children:Object.entries(sW).map(([e,t])=>(0,$.jsx)(Uc,{className:`mobile-touch-target`,value:e,"data-testid":`omni-ordenar-${e}`,children:t},e))})})]})}var d$=(0,Q.memo)(function({value:e,'), (
+'vr=(0,$.jsx)(d$,{value:u,onChange:d,archived:c===`archived`,onArchivedChange:f,multiUser:p,view:B?V:null,onViewChange:q})',
+'vr=(0,$.jsxs)($.Fragment,{children:[B&&(0,$.jsx)(OmniOrdenar,{view:V,onViewChange:q}),(0,$.jsx)(d$,{value:u,onChange:d,archived:c===`archived`,onArchivedChange:f,multiUser:p,view:B?V:null,onViewChange:q})]})'), (
+'!V.custom?Yd(ig(V),ct(),Xe,ot):void 0',
+'!V.custom?Yd(ig(V),ct(),Xe,ot,V.ordering===`name`):void 0'), (
+'V.custom||Yd(ig(V),n,Xe,ot),n,e,t,Xe,ot)',
+'V.custom||Yd(ig(V),n,Xe,ot,V.ordering===`name`),n,e,t,Xe,ot)'), (
+'L=gh(e,c&&!n,N,o),R=',
+'L=gh(e,c&&!n,N,o),omniTudo=(0,Q.useEffect)(()=>{P?.byName&&c&&L.hasNextPage&&!L.isFetching&&!L.isError&&L.data.pages.length<25&&L.fetchNextPage()},[P,c,L.hasNextPage,L.isFetching,L.isError,L.data]),R='), (
 # Janela de bifurcar (ja existente) aberta a partir dos menus do campo de mensagem.
 "var wj=(0,Q.memo)(function({sessionId:e,",
 "function OmniTrocaAgente({sessionId:e,onClose:t}){let{session:n}=M_(e);return n?(0,$.jsx)(tC,"
