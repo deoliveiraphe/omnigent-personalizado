@@ -9,7 +9,7 @@
 
 Personalizações que usamos por cima do [Omnigent](https://pypi.org/project/omnigent/) **0.26.0**.
 
-> **Este repositório não é o código do Omnigent.** O Omnigent é instalado normalmente, e aqui ficam só as nossas mudanças: um patch que altera dezoito arquivos do pacote instalado, mais alguns scripts. Projeto pessoal, sem vínculo com os autores do Omnigent.
+> **Este repositório não é o código do Omnigent.** O Omnigent é instalado normalmente, e aqui ficam só as nossas mudanças: um patch que altera vinte e um arquivos do pacote instalado, mais alguns scripts. Projeto pessoal, sem vínculo com os autores do Omnigent.
 
 ## O que muda em relação ao original
 
@@ -22,6 +22,7 @@ Personalizações que usamos por cima do [Omnigent](https://pypi.org/project/omn
 | Bifurcar uma sessão (ex.: Claude) para o Antigravity | O histórico aparece na tela, mas o agente começa sem contexto | O agente recebe a conversa anterior |
 | Usar o Antigravity numa pasta nova | O `agy` pergunta no terminal se você confia na pasta, e a primeira mensagem falha | A pasta da sessão já entra como confiável, só naquela sessão, como o Omnigent faz com o Claude |
 | Modos de permissão no Antigravity | Só "Perguntar sempre" ou "Ignorar permissões", sem seletor durante a sessão | Seletor com os mesmos quatro modos do Claude (**Manual**, **Automático**, **Aceitar edições** e **Plano**), tanto ao criar a sessão quanto durante a conversa |
+| Seletor de modelos no Antigravity | Sem seletor na interface (usa apenas o modelo padrão do `agy`) | Lista dinamicamente todos os modelos da sua conta (`agy models`, ex.: Gemini Neon, Carbon, Helium, Hydrogen, Orchestrator, Claude Opus/Sonnet), tanto ao criar/bifurcar a sessão quanto durante a conversa, com sincronização com `/model` no terminal |
 | Trocar de máquina uma sessão do Antigravity | A conversa fica na máquina antiga | O histórico é reenviado na máquina nova |
 | Respostas do `agy` 1.6 na interface | Não aparecem: o `agy` passou a usar HTTP local e o Omnigent só tenta HTTPS | Aparecem; HTTPS continua funcionando |
 | Uso do Antigravity na aba **Uso** | Mostra "Indisponível" porque o serviço do coletor roda sem `~/.local/bin` no `PATH` e não encontra o `agy` | `ia-wsl-collector-run` inclui `~/.local/bin` no `PATH` e os limites do `agy` passam a aparecer |
@@ -38,6 +39,7 @@ A tradução pt-BR da interface, a aba **Uso** e a instalação completa no WSL 
 - **Trocar de máquina:** no campo de mensagem, clique no nome do host e em **Trocar de host…**. A sessão continua a mesma.
 - **Passar para o Antigravity (ou outro agente):** no campo de mensagem, clique no modelo (ex.: "Opus") ou no host, depois em **Trocar de agente…**, e escolha em **Agente**. É criada uma sessão nova com o histórico, e a original fica intacta. O Omnigent não permite trocar o agente dentro da mesma sessão.
 - **Modos de permissão no Antigravity:** escolha **Manual**, **Automático** (padrão em sessões novas), **Aceitar edições** ou **Plano** ao criar a sessão ou pelo seletor no campo de mensagem durante a conversa. O seletor acompanha mudanças feitas direto no terminal (`Shift+Tab`). Enquanto houver uma aprovação pendente no chat, a troca fica bloqueada; sessões abertas com "Ignorar permissões" não trocam de modo.
+- **Escolher o modelo do Antigravity:** ao criar uma sessão (em **Editar** no menu do agente Antigravity) ou durante a conversa (clicando no seletor de modelo no campo de mensagem), escolha qualquer modelo disponível na sua conta (agrupados em **Google** e **Anthropic**). A troca durante a conversa aplica `/model <id>` no `agy` sem reiniciar a sessão, e mudanças feitas diretamente no terminal também atualizam a interface.
 - **Ordenar as sessões:** na linha **Projetos** (ou **Sessões**) da barra lateral, clique em **Ordenar**. A escolha fica salva no navegador. As fixadas mantêm a própria ordem.
 - **Instalar ou conectar um agente:** em **Configurações > Harnesses**, escolha a máquina e o agente.
   - Instalação por clique: Claude Code, Codex, OpenCode, Pi e Qwen Code.
@@ -88,7 +90,8 @@ Em 21/12/2026, numa cópia isolada do Omnigent 0.26.0 com o `agy` 1.6.1 real:
 - O ✓ e os avisos mudaram conforme o host escolhido na janela (dois hosts).
 - O Pi foi instalado pela rota que a interface usa. O login de contas pela interface não foi testado.
 - Modos de permissão do Antigravity: troca em tempo real com o `agy` real (Manual pediu aprovação no chat, Aceitar edições criou arquivo sem perguntar, Plano refletiu na interface, e a troca foi bloqueada enquanto havia aprovação pendente).
-- `--reverter` devolveu os dezoito arquivos exatamente como eram.
+- Seletor de modelos do Antigravity: listagem pré-lançamento e por sessão dos 23 modelos reais de `agy models` (17 Google + 6 Anthropic), criação com `--model gemini-4-carbon-high`, troca ao vivo via interface web (Chrome) e API em ~0,4 s (`gemini-helium-medium` e `gemini-4-neon-high`), rollback em modelo inválido e sincronização terminal → interface (`/model claude-opus-5-5-high`).
+- `--reverter` devolveu os vinte e um arquivos exatamente como eram.
 
 Não foi testada a troca de máquina em sessões do Claude nem a bifurcação para outros agentes.
 
