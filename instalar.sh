@@ -22,6 +22,7 @@ case "${1:-}" in
     done
     install -m644 systemd/omnigent-* "$UD/"
     install -Dm644 -t "$UD/omnigent.service.d" systemd/omnigent.service.d/harness-install.conf
+    "$BIN/ia-wsl-agy-token" || echo "aviso: nao foi possivel ligar o login do Antigravity" >&2
     systemctl --user daemon-reload ;;
   *) sed -n '2,4p' "$0"; exit 2 ;;
 esac
