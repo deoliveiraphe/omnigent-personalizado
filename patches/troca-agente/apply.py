@@ -9,7 +9,8 @@ Cobre dois casos em que o agy comecava sem contexto:
 O historico vai como texto antes da primeira mensagem, como o Omnigent ja faz com
 Cursor e Devin, e e removido da mensagem espelhada na interface.
 
-Tambem corrige a leitura das respostas do agy 1.6+, que passou a servir o RPC local
+Tambem aceita de antemao a pergunta de confianca do agy para a pasta da sessao, e
+corrige a leitura das respostas do agy 1.6+, que passou a servir o RPC local
 em HTTP simples (o Omnigent 0.26.0 so tentava HTTPS e a interface ficava sem resposta).
 
 Na interface, acrescenta "Trocar de agente…" aos menus do modelo e do host; ela abre a
@@ -232,9 +233,46 @@ def _conversation_matches(''')],
         await _stage_agy_carried_history(bridge_dir, session_id, server_client)
 
     # agy's first-run onboarding wizard'''), (
+'''    startup_instructions = await _native_startup_instructions(
+        agent_spec, server_client, session_id, workspace=workspace
+    )
+    try:
+        await asyncio.to_thread(write_agent_instructions, bridge_dir, startup_instructions)
+''',
+'''    await asyncio.to_thread(_trust_agy_workspace, bridge_dir, workspace)
+    startup_instructions = await _native_startup_instructions(
+        agent_spec, server_client, session_id, workspace=workspace
+    )
+    try:
+        await asyncio.to_thread(write_agent_instructions, bridge_dir, startup_instructions)
+'''), (
 '''async def _agy_cascade_is_locally_owned(bridge_dir: Path, cascade_id: str) -> bool:
 ''',
-'''def _agy_conversation_is_local(bridge_dir: Path, cascade_id: str) -> bool:
+'''def _trust_agy_workspace(bridge_dir: Path, workspace: Path) -> None:
+    """Pre-accept agy's folder trust prompt for the session's own workspace.
+
+    Nobody is at the terminal to answer it, so the first web message would fail.
+    Same treatment Claude, Codex and Pi get. Only this session's isolated settings
+    change, never the user's; per-tool permissions are unaffected.
+    """
+    from omnigent.harnesses.antigravity_native.bridge import agy_gemini_dir
+
+    path = agy_gemini_dir(bridge_dir) / "antigravity-cli" / "settings.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+        trusted = data.get("trustedWorkspaces") or []
+        if str(workspace) in trusted:
+            return
+        data["trustedWorkspaces"] = [*trusted, str(workspace)]
+        tmp = path.with_name("settings.json.trust")
+        tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
+        tmp.chmod(0o600)
+        tmp.replace(path)
+    except (OSError, ValueError, TypeError, AttributeError):
+        _logger.warning("Could not pre-trust the Antigravity workspace", exc_info=True)
+
+
+def _agy_conversation_is_local(bridge_dir: Path, cascade_id: str) -> bool:
     """Whether this host holds agy's saved conversation *cascade_id*."""
     from omnigent.harnesses.antigravity_native.bridge import agy_conversation_db
 
@@ -315,13 +353,17 @@ def main():
                 print("restaurado:", rel)
         return
 
-    out = {}
+    out, src_is_new = {}, {}
     for rel, edits in EDITS.items():
         path = os.path.join(pkg, rel)
-        src = open(path, encoding="utf-8").read()
+        src = current = open(path, encoding="utf-8").read()
         if all(new in src for _, new in edits) and os.path.exists(path + SUFFIX):
             print("ja aplicado:", rel)
             continue
+        # Versao anterior deste patch: refaz a partir do backup.
+        if any(src.count(old) != 1 or new in src for old, new in edits) and os.path.exists(path + SUFFIX):
+            src = open(path + SUFFIX, encoding="utf-8").read()
+        base = src
         for old, new in edits:
             if src.count(old) != 1:
                 sys.exit(f"Trecho esperado nao encontrado em {rel}. Nada foi alterado.")
@@ -331,9 +373,11 @@ def main():
         else:
             check_js(src, rel)
         out[path] = src
+        src_is_new[path] = base == current
     for path, src in out.items():
         if "--dry-run" not in flags:
-            shutil.copy2(path, path + SUFFIX)
+            if not os.path.exists(path + SUFFIX) or src_is_new[path]:
+                shutil.copy2(path, path + SUFFIX)
             # Arquivo novo + rename: nao altera hardlinks do cache do uv.
             tmp = path + ".tmp"
             with open(tmp, "w", encoding="utf-8") as f:

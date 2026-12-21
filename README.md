@@ -14,6 +14,7 @@ Personalizações que usamos por cima do [Omnigent](https://pypi.org/project/omn
 | Saber quais agentes estão prontos ao trocar | A lista mostra todos, sem distinção | **✓** verde nos conectados; nos outros, "não instalado", "falta conectar" etc., conforme o host escolhido |
 | Instalar e conectar agentes em Configurações > Harnesses | Desligado (`harness_install`) | Ligado |
 | Bifurcar uma sessão (ex.: Claude) para o Antigravity | O histórico aparece na tela, mas o agente começa sem contexto | O agente recebe a conversa anterior |
+| Usar o Antigravity numa pasta nova | O `agy` pergunta no terminal se você confia na pasta, e a primeira mensagem falha | A pasta da sessão já entra como confiável, só naquela sessão, como o Omnigent faz com o Claude |
 | Trocar de máquina uma sessão do Antigravity | A conversa fica na máquina antiga | O histórico é reenviado na máquina nova |
 | Respostas do `agy` 1.6 na interface | Não aparecem: o `agy` passou a usar HTTP local e o Omnigent só tenta HTTPS | Aparecem; HTTPS continua funcionando |
 | Mais de uma conta do Claude no mesmo computador | Um host por instalação | Cada conta aparece como outra máquina |
@@ -60,7 +61,7 @@ systemctl --user restart omnigent.service omnigent-host.service 'omnigent-host@*
 
 ## Limitações
 
-- **Pasta nova no Antigravity:** o `agy` pergunta se você confia na pasta, e a primeira mensagem falha até alguém responder no terminal da sessão. Responda e envie de novo.
+- **Confiança na pasta:** abrir uma sessão do Antigravity equivale a responder "Yes, I trust this folder" para a pasta escolhida. Não abra sessões em pastas com conteúdo de origem duvidosa.
 - **Histórico enviado:** só o texto das mensagens, sem as ações das ferramentas, limitado aos últimos 200 mil caracteres.
 - **`agy` se atualiza sozinho:** uma versão futura pode exigir novo ajuste. O teste foi feito com a 1.6.1.
 
@@ -69,6 +70,7 @@ systemctl --user restart omnigent.service omnigent-host.service 'omnigent-host@*
 Em 21/12/2026, numa cópia isolada do Omnigent 0.26.0 com o `agy` 1.6.1 real:
 
 - Depois da bifurcação de uma sessão do Claude, o Antigravity lembrou uma informação que só existia no histórico, e a resposta apareceu na sessão.
+- Numa pasta nunca usada, a primeira mensagem foi entregue sem a pergunta de confiança.
 - Depois da troca de máquina, ele manteve o contexto da conversa. As duas máquinas eram hosts no mesmo computador.
 - "Trocar de agente…" abriu a janela pelos dois menus, e a sessão nova foi criada com o Antigravity (Chrome).
 - O ✓ e os avisos mudaram conforme o host escolhido na janela (dois hosts).
