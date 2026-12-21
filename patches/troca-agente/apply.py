@@ -195,7 +195,20 @@ def _conversation_matches(''')],
 'function sp(e,t,n,r){',
 'function sp(e,t,n,r,omniB){'), (
 'ids:[...new Set(ap(t,n,r,op(e)).map(ip))]',
-'ids:[...new Set(ap(t,n,r,op(e),omniB?{byName:!0}:void 0).map(ip))]'), ],
+'ids:[...new Set(ap(t,n,r,op(e),omniB?{byName:!0}:void 0).map(ip))]'), (
+'displayName:`Antigravity`,iconKind:`antigravity`,sortRank:45,capabilities:[`skipPermissions`]',
+'displayName:`Antigravity`,iconKind:`antigravity`,sortRank:45,capabilities:[`skipPermissions`,`modelPicker`]'), ],
+"host/connect.py": [(
+'        if harness == "devin-native":\n',
+'        if harness == "antigravity-native":\n            try:\n                from omnigent.harnesses.antigravity_native.bridge import list_agy_cli_model_options\n\n                agy_models = await asyncio.to_thread(list_agy_cli_model_options)\n            except Exception:\n                _logger.warning("Antigravity model catalog unavailable", exc_info=True)\n                return HostModelOptionsResultFrame(\n                    request_id=frame.request_id,\n                    status="failed",\n                    error="failed to resolve Antigravity model options",\n                )\n            return HostModelOptionsResultFrame(\n                request_id=frame.request_id,\n                status="ok",\n                models=with_source(agy_models),\n            )\n\n        if harness == "devin-native":\n'), ],
+"runner/model_option_routes.py": [(
+'    @app.get("/v1/sessions/{session_id}/devin-model-options")\n',
+'    @app.get("/v1/sessions/{session_id}/antigravity-model-options")\n    async def get_session_antigravity_model_options(session_id: str) -> JSONResponse:\n        if _session_harness_name(session_id) != "antigravity-native":\n            return JSONResponse(status_code=200, content={"models": []})\n        from omnigent.harnesses.antigravity_native.bridge import list_agy_cli_model_options\n\n        try:\n            models = await asyncio.to_thread(list_agy_cli_model_options)\n        except Exception as exc:\n            _logger.warning(\n                "Antigravity-native model discovery failed for session=%s",\n                session_id,\n                exc_info=True,\n                extra={"session_id": session_id},\n            )\n            return JSONResponse(\n                status_code=503,\n                content={\n                    "error": "antigravity_native_model_options_failed",\n                    "detail": _client_safe_error_detail(\n                        exc, context="antigravity-native model options"\n                    ),\n                },\n            )\n        return JSONResponse(\n            status_code=200,\n            content={"models": _with_model_configuration_source(session_id, models)},\n        )\n\n    @app.get("/v1/sessions/{session_id}/devin-model-options")\n'), (
+'        if harness == "devin-native":\n            return await get_session_devin_model_options(session_id)\n',
+'        if harness == "devin-native":\n            return await get_session_devin_model_options(session_id)\n        if harness == "antigravity-native":\n            return await get_session_antigravity_model_options(session_id)\n'), ],
+"server/routes/_sessions/common.py": [(
+'    _DEVIN_NATIVE_WRAPPER_LABEL_VALUE: "devin-model-options",\n',
+'    _DEVIN_NATIVE_WRAPPER_LABEL_VALUE: "devin-model-options",\n    "antigravity-native-ui": "antigravity-model-options",\n'), ],
 "native/permission_modes.py": [(
 '    "antigravity-native": {"default": [], "skip": ["--dangerously-skip-permissions"]},\n',
 '    "antigravity-native": {\n        # agy has no --mode for its asking mode; an empty agentMode selects it.\n        "default": ["--settings", \'{"agentMode":""}\'],\n        "auto": ["--mode", "auto"],\n        "acceptEdits": ["--mode", "accept-edits"],\n        "plan": ["--mode", "plan"],\n        "skip": ["--dangerously-skip-permissions"],\n    },\n'), (
@@ -212,14 +225,183 @@ def _conversation_matches(''')],
 '            _merged_permission_args = _pin_claude_permission_launch_args(\n                updated.terminal_launch_args,\n                _confirmed_permission_mode,\n            )\n',
 '            if updated.labels.get(_CLAUDE_NATIVE_WRAPPER_LABEL_KEY) == "antigravity-native-ui":\n                from omnigent.native.permission_modes import pin_antigravity_mode_args\n\n                _merged_permission_args = pin_antigravity_mode_args(\n                    updated.terminal_launch_args, _confirmed_permission_mode\n                )\n            else:\n                _merged_permission_args = _pin_claude_permission_launch_args(\n                    updated.terminal_launch_args,\n                    _confirmed_permission_mode,\n                )\n'), ],
 "runner/app.py": [(
+'                "devin-native",\n                "pi-native",\n            ):\n',
+'                "devin-native",\n                "pi-native",\n                "antigravity-native",\n            ):\n'), (
+'                if harness == "pi-native":\n                    return await _handle_pi_native_model_change(\n                        conversation_id,\n                        model,\n                    )\n',
+'                if harness == "pi-native":\n                    return await _handle_pi_native_model_change(\n                        conversation_id,\n                        model,\n                    )\n                if harness == "antigravity-native":\n                    if model is None or not model.strip():\n                        return Response(status_code=204)\n                    from omnigent.harnesses.antigravity_native.bridge import (\n                        ANTIGRAVITY_NATIVE_BRIDGE_ID_LABEL_KEY,\n                        bridge_dir_for_bridge_id,\n                        inject_agy_model_command,\n                    )\n\n                    _agy_labels = await _session_labels_for_runner_spawn(\n                        server_client=server_client,\n                        session_id=conversation_id,\n                    )\n                    _agy_bridge_id = _agy_labels.get(ANTIGRAVITY_NATIVE_BRIDGE_ID_LABEL_KEY)\n                    try:\n                        _agy_model = await asyncio.to_thread(\n                            inject_agy_model_command,\n                            bridge_dir_for_bridge_id(_agy_bridge_id or conversation_id),\n                            model.strip(),\n                        )\n                    except (RuntimeError, ValueError) as exc:\n                        return JSONResponse(\n                            status_code=503,\n                            content={\n                                "error": "antigravity_native_model_failed",\n                                "detail": str(exc),\n                            },\n                        )\n                    try:\n                        await server_client.post(\n                            f"/v1/sessions/{conversation_id}/events",\n                            json={"type": "external_model_change", "data": {"model": _agy_model}},\n                        )\n                    except Exception:\n                        _logger.debug(\n                            "antigravity-native: failed to echo model change for %s",\n                            conversation_id,\n                            exc_info=True,\n                        )\n                    return Response(status_code=204)\n'), (
 '            if harness in ("claude-native", "devin-native"):\n                mode = body.get("permission_mode") if isinstance(body, dict) else None\n',
 '            if harness == "antigravity-native":\n                from omnigent.harnesses.antigravity_native.bridge import (\n                    ANTIGRAVITY_NATIVE_BRIDGE_ID_LABEL_KEY,\n                    bridge_dir_for_bridge_id,\n                    inject_agy_permission_mode,\n                )\n\n                _agy_labels = await _session_labels_for_runner_spawn(\n                    server_client=server_client,\n                    session_id=conversation_id,\n                )\n                _agy_bridge_id = _agy_labels.get(ANTIGRAVITY_NATIVE_BRIDGE_ID_LABEL_KEY)\n                try:\n                    _agy_mode = await asyncio.to_thread(\n                        inject_agy_permission_mode,\n                        bridge_dir_for_bridge_id(_agy_bridge_id or conversation_id),\n                        str(body.get("permission_mode")),\n                    )\n                except RuntimeError as exc:\n                    return JSONResponse(\n                        status_code=503,\n                        content={\n                            "error": "antigravity_native_permission_mode_failed",\n                            "detail": str(exc),\n                        },\n                    )\n                return JSONResponse(status_code=200, content={"permission_mode": _agy_mode})\n            if harness in ("claude-native", "devin-native"):\n                mode = body.get("permission_mode") if isinstance(body, dict) else None\n'), ],
 "harnesses/antigravity_native/bridge.py": [(
 'def _session_alive(socket_path: str, tmux_target: str) -> bool:\n',
-'_AGY_FOOTER_MODES = {"auto": "auto", "accept-edits": "acceptEdits", "plan": "plan"}\n\n\ndef agy_permission_mode(pane: str) -> str | None:\n    """\n    Read agy\'s mode, in Claude\'s vocabulary, off the footer\'s last line.\n\n    agy names every mode there except the asking one (``"default"``).\n\n    :param pane: Captured pane text.\n    :returns: The mode, or ``None`` when the composer\'s footer isn\'t showing.\n    """\n    lines = [line for line in pane.splitlines() if line.strip()]\n    footer = lines[-1] if lines else ""\n    if "needs you" in footer or " \\u00b7 " not in footer or not (_AGY_IDLE_MARKER in footer or _AGY_ACTIVE_MARKER in footer):\n        return None\n    status = re.split(r"\\s{2,}", footer.strip())[-1]\n    return _AGY_FOOTER_MODES.get(status.split(" \\u00b7 ")[0], "default")\n\n\ndef read_agy_permission_mode(bridge_dir: Path) -> str | None:\n    """Return the mode this session\'s agy pane shows now, or ``None``."""\n    info = read_tmux_info(bridge_dir)\n    if info is None:\n        return None\n    return agy_permission_mode(_capture_pane(info["socket_path"], info["tmux_target"]))\n\n\ndef inject_agy_permission_mode(bridge_dir: Path, mode: str) -> str:\n    """\n    Switch the running agy to *mode* by cycling Shift+Tab, reading each step.\n\n    :param bridge_dir: Native Antigravity bridge directory.\n    :param mode: ``"default"``, ``"auto"``, ``"acceptEdits"`` or ``"plan"``.\n    :returns: The mode the pane settled on.\n    :raises RuntimeError: When the pane isn\'t at its composer or never shows *mode*.\n    """\n    info = _wait_for_tmux_info(bridge_dir, timeout_s=1.0)\n    socket_path, tmux_target = info["socket_path"], info["tmux_target"]\n    for _press in range(6):\n        current = agy_permission_mode(_capture_pane(socket_path, tmux_target))\n        if current == mode:\n            return mode\n        if current is None:\n            raise RuntimeError(\n                "O Antigravity está iniciando ou esperando uma resposta sua. "\n                "Responda ou aguarde e tente de novo."\n            )\n        _run_tmux(socket_path, "send-keys", "-t", tmux_target, "BTab")\n        deadline = time.monotonic() + 1.5\n        while time.monotonic() < deadline:\n            time.sleep(0.1)\n            if agy_permission_mode(_capture_pane(socket_path, tmux_target)) not in (current, None):\n                break\n    raise RuntimeError(f"O Antigravity não oferece o modo {mode!r} nesta sessão.")\n\n\ndef _session_alive(socket_path: str, tmux_target: str) -> bool:\n'), ],
+'_AGY_FOOTER_MODES = {"auto": "auto", "accept-edits": "acceptEdits", "plan": "plan"}\n'
+'_AGY_MODELS_CACHE: tuple[float, list[dict[str, object]]] = (0.0, [])\n'
+'_AGY_MODELS_CACHE_TTL_S = 60.0\n\n\n'
+'def parse_agy_cli_model_options(stdout: str) -> list[dict[str, object]]:\n'
+'    """Parse ``agy models`` lines (``<id>\\t<displayName>``) into Omnigent picker rows."""\n'
+'    options: list[dict[str, object]] = []\n'
+'    seen: set[str] = set()\n'
+'    for raw_line in stdout.splitlines():\n'
+'        line = raw_line.strip()\n'
+'        if not line:\n'
+'            continue\n'
+'        if "\\t" in line:\n'
+'            model_id, display_name = line.split("\\t", 1)\n'
+'        else:\n'
+'            parts = re.split(r"\\s{2,}", line, maxsplit=1)\n'
+'            if len(parts) != 2:\n'
+'                continue\n'
+'            model_id, display_name = parts\n'
+'        model_id = model_id.strip()\n'
+'        display_name = display_name.strip()\n'
+'        if not model_id or " " in model_id or not display_name or model_id in seen:\n'
+'            continue\n'
+'        seen.add(model_id)\n'
+'        options.append({"id": model_id, "displayName": display_name})\n'
+'    return options\n\n\n'
+'def list_agy_cli_model_options(*, timeout_s: float = 15.0) -> list[dict[str, object]]:\n'
+'    """Discover Antigravity picker options from ``agy models`` with a short TTL cache."""\n'
+'    global _AGY_MODELS_CACHE\n'
+'    now = time.monotonic()\n'
+'    expires_at, cached = _AGY_MODELS_CACHE\n'
+'    if cached and now < expires_at:\n'
+'        return [dict(item) for item in cached]\n'
+'    from omnigent.harnesses.antigravity_native.launch import agy_binary_path\n\n'
+'    completed = subprocess.run(\n'
+'        [agy_binary_path(), "models"],\n'
+'        check=True,\n'
+'        capture_output=True,\n'
+'        text=True,\n'
+'        timeout=timeout_s,\n'
+'    )\n'
+'    options = parse_agy_cli_model_options(completed.stdout)\n'
+'    if options:\n'
+'        _AGY_MODELS_CACHE = (time.monotonic() + _AGY_MODELS_CACHE_TTL_S, options)\n'
+'    return [dict(item) for item in options]\n\n\n'
+'def agy_model_id_for_display_name(\n'
+'    label: str, options: list[dict[str, object]] | None = None\n'
+') -> str | None:\n'
+'    """Map an agy display label (or CLI id) to the canonical ``agy --model`` id."""\n'
+'    needle = label.strip().lower()\n'
+'    if not needle:\n'
+'        return None\n'
+'    if options is None:\n'
+'        try:\n'
+'            options = list_agy_cli_model_options()\n'
+'        except Exception:\n'
+'            return None\n'
+'    for opt in options:\n'
+'        opt_id = str(opt.get("id") or "")\n'
+'        opt_name = str(opt.get("displayName") or "")\n'
+'        if needle == opt_id.lower() or needle == opt_name.lower():\n'
+'            return opt_id\n'
+'    return None\n\n\n'
+'def agy_permission_mode(pane: str) -> str | None:\n    """\n    Read agy\'s mode, in Claude\'s vocabulary, off the footer\'s last line.\n\n    agy names every mode there except the asking one (``"default"``).\n\n    :param pane: Captured pane text.\n    :returns: The mode, or ``None`` when the composer\'s footer isn\'t showing.\n    """\n    lines = [line for line in pane.splitlines() if line.strip()]\n    footer = lines[-1] if lines else ""\n    if "needs you" in footer or " \\u00b7 " not in footer or not (_AGY_IDLE_MARKER in footer or _AGY_ACTIVE_MARKER in footer):\n        return None\n    status = re.split(r"\\s{2,}", footer.strip())[-1]\n    return _AGY_FOOTER_MODES.get(status.split(" \\u00b7 ")[0], "default")\n\n\n'
+'def agy_pane_model(pane: str, options: list[dict[str, object]] | None = None) -> str | None:\n'
+'    """Read the active agy model CLI id from the pane footer (and banner/history for Orchestrator)."""\n'
+'    lines = [line for line in pane.splitlines() if line.strip()]\n'
+'    footer = lines[-1] if lines else ""\n'
+'    if "needs you" in footer or " \\u00b7 " not in footer or not (_AGY_IDLE_MARKER in footer or _AGY_ACTIVE_MARKER in footer):\n'
+'        return None\n'
+'    status = re.split(r"\\s{2,}", footer.strip())[-1]\n'
+'    parts = [part.strip() for part in status.split(" \\u00b7 ") if part.strip()]\n'
+'    if parts and parts[0] in _AGY_FOOTER_MODES:\n'
+'        parts = parts[1:]\n'
+'    if not parts:\n'
+'        return None\n'
+'    if options is None:\n'
+'        try:\n'
+'            options = list_agy_cli_model_options()\n'
+'        except Exception:\n'
+'            return None\n'
+'    if parts[0].lower() == "orchestrator":\n'
+'        for line in reversed(lines[:-1]):\n'
+'            m = re.search(r"(?:Model set to\\s+)?(Orchestrator \\([^)]+\\))", line)\n'
+'            if m:\n'
+'                found = agy_model_id_for_display_name(m.group(1), options)\n'
+'                if found:\n'
+'                    return found\n'
+'        if len(parts) >= 2:\n'
+'            for opt in options:\n'
+'                name = str(opt.get("displayName") or "")\n'
+'                if name.lower().startswith("orchestrator (") and parts[1].lower().split()[-1] in name.lower():\n'
+'                    return str(opt["id"])\n'
+'        return None\n'
+'    if len(parts) >= 2:\n'
+'        candidate = f"{parts[0]} ({parts[1]})"\n'
+'        found = agy_model_id_for_display_name(candidate, options)\n'
+'        if found:\n'
+'            return found\n'
+'    return agy_model_id_for_display_name(parts[0], options)\n\n\n'
+'def read_agy_pane_model(bridge_dir: Path) -> str | None:\n'
+'    """Return the active model CLI id this session\'s agy pane shows now, or ``None``."""\n'
+'    info = read_tmux_info(bridge_dir)\n'
+'    if info is None:\n'
+'        return None\n'
+'    return agy_pane_model(_capture_pane(info["socket_path"], info["tmux_target"]))\n\n\n'
+'def _wait_agy_composer_ready(socket_path: str, tmux_target: str, timeout_s: float = 12.0) -> str:\n'
+'    """Wait for agy\'s composer footer after a cold wake; fail fast on pending approvals."""\n'
+'    deadline = time.monotonic() + timeout_s\n'
+'    while True:\n'
+'        pane = _capture_pane(socket_path, tmux_target)\n'
+'        if agy_permission_mode(pane) is not None:\n'
+'            return pane\n'
+'        lines = [line for line in pane.splitlines() if line.strip()]\n'
+'        footer = lines[-1] if lines else ""\n'
+'        if "needs you" in footer:\n'
+'            raise RuntimeError(\n'
+'                "O Antigravity está esperando uma aprovação sua. "\n'
+'                "Responda primeiro e tente de novo."\n'
+'            )\n'
+'        if time.monotonic() >= deadline:\n'
+'            raise RuntimeError(\n'
+'                "O Antigravity está iniciando ou esperando uma resposta sua. "\n'
+'                "Responda ou aguarde e tente de novo."\n'
+'            )\n'
+'        time.sleep(0.2)\n\n\n'
+'def inject_agy_model_command(bridge_dir: Path, model: str) -> str:\n'
+'    """Switch the running agy session to *model* via ``/model <id>`` in its TUI pane."""\n'
+'    target_model = model.strip()\n'
+'    if not target_model or any(ch.isspace() for ch in target_model):\n'
+'        raise ValueError(f"Modelo inválido para o Antigravity: {model!r}")\n'
+'    info = _wait_for_tmux_info(bridge_dir, timeout_s=4.0)\n'
+'    socket_path, tmux_target = info["socket_path"], info["tmux_target"]\n'
+'    before = _wait_agy_composer_ready(socket_path, tmux_target, timeout_s=12.0)\n'
+'    try:\n'
+'        options = list_agy_cli_model_options()\n'
+'    except Exception:\n'
+'        options = []\n'
+'    if agy_pane_model(before, options) == target_model:\n'
+'        return target_model\n'
+'    expected_display = next(\n'
+'        (str(o["displayName"]) for o in options if o.get("id") == target_model), None\n'
+'    )\n'
+'    before_set = before.count("Model set to ")\n'
+'    before_invalid = before.count("Invalid model ")\n'
+'    _run_tmux(socket_path, "send-keys", "-t", tmux_target, "C-u")\n'
+'    time.sleep(0.05)\n'
+'    _run_tmux(socket_path, "send-keys", "-t", tmux_target, "-l", f"/model {target_model}")\n'
+'    time.sleep(0.15)\n'
+'    _run_tmux(socket_path, "send-keys", "-t", tmux_target, "Enter")\n'
+'    deadline = time.monotonic() + 5.0\n'
+'    while time.monotonic() < deadline:\n'
+'        time.sleep(0.15)\n'
+'        pane = _capture_pane(socket_path, tmux_target)\n'
+'        if pane.count("Invalid model ") > before_invalid:\n'
+'            raise RuntimeError(f"Modelo não disponível no Antigravity: {target_model}")\n'
+'        if pane.count("Model set to ") > before_set:\n'
+'            if expected_display is None or f"Model set to {expected_display}" in pane:\n'
+'                return target_model\n'
+'        if options and agy_pane_model(pane, options) == target_model:\n'
+'            return target_model\n'
+'    raise RuntimeError(\n'
+'        f"O Antigravity não confirmou a troca para o modelo {target_model!r}. Tente novamente."\n'
+'    )\n\n\n'
+'def read_agy_permission_mode(bridge_dir: Path) -> str | None:\n    """Return the mode this session\'s agy pane shows now, or ``None``."""\n    info = read_tmux_info(bridge_dir)\n    if info is None:\n        return None\n    return agy_permission_mode(_capture_pane(info["socket_path"], info["tmux_target"]))\n\n\ndef inject_agy_permission_mode(bridge_dir: Path, mode: str) -> str:\n    """\n    Switch the running agy to *mode* by cycling Shift+Tab, reading each step.\n\n    :param bridge_dir: Native Antigravity bridge directory.\n    :param mode: ``"default"``, ``"auto"``, ``"acceptEdits"`` or ``"plan"``.\n    :returns: The mode the pane settled on.\n    :raises RuntimeError: When the pane isn\'t at its composer or never shows *mode*.\n    """\n    info = _wait_for_tmux_info(bridge_dir, timeout_s=4.0)\n    socket_path, tmux_target = info["socket_path"], info["tmux_target"]\n    _wait_agy_composer_ready(socket_path, tmux_target, timeout_s=12.0)\n    for _press in range(6):\n        current = agy_permission_mode(_capture_pane(socket_path, tmux_target))\n        if current == mode:\n            return mode\n        if current is None:\n            raise RuntimeError(\n                "O Antigravity está iniciando ou esperando uma resposta sua. "\n                "Responda ou aguarde e tente de novo."\n            )\n        _run_tmux(socket_path, "send-keys", "-t", tmux_target, "BTab")\n        deadline = time.monotonic() + 1.5\n        while time.monotonic() < deadline:\n            time.sleep(0.1)\n            if agy_permission_mode(_capture_pane(socket_path, tmux_target)) not in (current, None):\n                break\n    raise RuntimeError(f"O Antigravity não oferece o modo {mode!r} nesta sessão.")\n\n\ndef _session_alive(socket_path: str, tmux_target: str) -> bool:\n'), ],
 "harnesses/antigravity_native/reader.py": [(
+'    display_name = _resolve_display_name(model_enum, catalog)\n    step_idx = _step_index(step) or 0\n    await _post_event(\n        client,\n        session_id,\n        OutboundEvent(\n            event_type=_EXTERNAL_MODEL_CHANGE,\n            data={"model": display_name},\n            step_index=step_idx,\n        ),\n    )\n',
+'    display_name = _resolve_display_name(model_enum, catalog)\n    from omnigent.harnesses.antigravity_native.bridge import agy_model_id_for_display_name\n\n    reported_model = await asyncio.to_thread(agy_model_id_for_display_name, display_name) or display_name\n    step_idx = _step_index(step) or 0\n    await _post_event(\n        client,\n        session_id,\n        OutboundEvent(\n            event_type=_EXTERNAL_MODEL_CHANGE,\n            data={"model": reported_model},\n            step_index=step_idx,\n        ),\n    )\n'), (
 'async def run_reader_with_bridge(\n',
-'@contextlib.asynccontextmanager\nasync def _report_permission_mode(\n    client: httpx.AsyncClient, current: dict[str, str], bridge_dir: Path\n):\n    """Keep the web mode picker on the mode agy\'s pane shows, Shift+Tab included."""\n    from omnigent.harnesses.antigravity_native.bridge import read_agy_permission_mode\n\n    async def _watch() -> None:\n        reported: tuple[str, str] | None = None\n        previous: str | None = None\n        while True:\n            mode = await asyncio.to_thread(read_agy_permission_mode, bridge_dir)\n            seen = (current["session_id"], mode or "")\n            # Two equal reads, so a switch still cycling is not reported midway.\n            if mode is not None and mode == previous and seen != reported:\n                first = reported is None or reported[0] != seen[0]\n                await _post_event(\n                    client,\n                    seen[0],\n                    OutboundEvent(\n                        event_type="external_permission_mode_change",\n                        data={"permission_mode": mode, "initial_observation": first},\n                        step_index=-1,\n                    ),\n                )\n                reported = seen\n            previous = mode\n            await asyncio.sleep(2.0)\n\n    task = asyncio.create_task(_watch(), name="antigravity-permission-mode")\n    try:\n        yield\n    finally:\n        task.cancel()\n        await asyncio.gather(task, return_exceptions=True)\n\n\nasync def run_reader_with_bridge(\n'), (
+'@contextlib.asynccontextmanager\nasync def _report_permission_mode(\n    client: httpx.AsyncClient, current: dict[str, str], bridge_dir: Path\n):\n    """Keep the web mode and model pickers on what agy\'s pane shows."""\n    from omnigent.harnesses.antigravity_native.bridge import (\n        read_agy_pane_model,\n        read_agy_permission_mode,\n    )\n\n    async def _watch() -> None:\n        reported: tuple[str, str] | None = None\n        previous: str | None = None\n        reported_model: tuple[str, str] | None = None\n        previous_model: str | None = None\n        while True:\n            mode = await asyncio.to_thread(read_agy_permission_mode, bridge_dir)\n            seen = (current["session_id"], mode or "")\n            # Two equal reads, so a switch still cycling is not reported midway.\n            if mode is not None and mode == previous and seen != reported:\n                first = reported is None or reported[0] != seen[0]\n                await _post_event(\n                    client,\n                    seen[0],\n                    OutboundEvent(\n                        event_type="external_permission_mode_change",\n                        data={"permission_mode": mode, "initial_observation": first},\n                        step_index=-1,\n                    ),\n                )\n                reported = seen\n            previous = mode\n            model = await asyncio.to_thread(read_agy_pane_model, bridge_dir)\n            seen_model = (current["session_id"], model or "")\n            if model is not None and model == previous_model and seen_model != reported_model:\n                await _post_event(\n                    client,\n                    seen_model[0],\n                    OutboundEvent(\n                        event_type=_EXTERNAL_MODEL_CHANGE,\n                        data={"model": model},\n                        step_index=-1,\n                    ),\n                )\n                reported_model = seen_model\n            previous_model = model\n            await asyncio.sleep(2.0)\n\n    task = asyncio.create_task(_watch(), name="antigravity-permission-mode")\n    try:\n        yield\n    finally:\n        task.cancel()\n        await asyncio.gather(task, return_exceptions=True)\n\n\nasync def run_reader_with_bridge(\n'), (
 '        timeout=httpx.Timeout(_READER_CLIENT_TIMEOUT_SECONDS),\n    ) as client:\n\n        async def _on_pending(',
 '        timeout=httpx.Timeout(_READER_CLIENT_TIMEOUT_SECONDS),\n    ) as client, _report_permission_mode(client, current, bridge_dir):\n\n        async def _on_pending('), ],
 "server/static/web-ui/assets/nativeHarnessModes-BHXOsfuj.js": [(
@@ -231,11 +413,43 @@ def _conversation_matches(''')],
 'H?.agySkipMode??`default`',
 'H?.agySkipMode??`auto`'), (
 ':A&&Fo!=="default"?Ji.find(',
-':A?Ji.find('), ],
+':A?Ji.find('), (
+'{data:Hc,isLoading:Uc,error:Wc}=da(G,`devin-native`,Dc(`devin-native`),{poll:Q===`devin-native`}),',
+'{data:Hc,isLoading:Uc,error:Wc}=da(G,`devin-native`,Dc(`devin-native`),{poll:Q===`devin-native`}),{data:omniAgyRaw,isLoading:omniAgyLoad,error:omniAgyErr}=da(G,`antigravity-native`,Dc(`antigravity-native`),{poll:Q===`antigravity-native`}),'), (
+'hl=(0,J.useMemo)(()=>K?rl??[]:(Vc??[]).map(e=>({id:e.id,model:e.model,displayName:xd(e),isDefault:e.isDefault,source:e.source})),[Vc,K,rl]),',
+'hl=(0,J.useMemo)(()=>K?rl??[]:(Vc??[]).map(e=>({id:e.id,model:e.model,displayName:xd(e),isDefault:e.isDefault,source:e.source})),[Vc,K,rl]),omniAgy=(0,J.useMemo)(()=>K?rl??[]:(omniAgyRaw??[]).map(e=>({id:e.id,model:e.model,displayName:xd(e),isDefault:e.isDefault,source:e.source})),[omniAgyRaw,K,rl]),'), (
+'if(Sl&&!gl){let t=hl.find(e=>e.id===Ho)?.displayName??Cd(hl),n=Dd(Wo);return[{label:`Model`,value:t},...Q===`pi-native`&&n?[{label:`Thinking level`,value:n}]:[],...e(hl)]}',
+'if(Sl&&!gl){let r=Q===`antigravity-native`?omniAgy:hl,t=r.find(e=>e.id===Ho)?.displayName??Cd(r),n=Dd(Wo);return[{label:`Model`,value:t},...Q===`pi-native`&&n?[{label:`Thinking level`,value:n}]:[],...xl?[{label:`Permission mode`,value:Ji.find(e=>e.value===Fo)?.label??Fo}]:[],...e(r)]}'), (
+'[sl,rl,qc.data?.provider_label,Tl,bo,xo,gl,vl,yl,xl,bl,Lo,Sl,Z,Zr,Al,Ho,fl,pl,hl,Wo,Co,To,Do,No,Fo,Bo,Q]),',
+'[sl,rl,qc.data?.provider_label,Tl,bo,xo,gl,vl,yl,xl,bl,Lo,Sl,Z,Zr,Al,Ho,fl,pl,hl,omniAgy,Wo,Co,To,Do,No,Fo,Bo,Q]),'), (
+'Fl=sl?rl??[]:gl?fl:Q===`devin-native`?ml:Q===`pi-native`?hl:Q===`codex-native`?pl:[],Il=$c||!K&&G!==null&&(Q===`claude-native`?kc:Q===`codex-native`?Mc:Q===`pi-native`?Fc:Q===`devin-native`&&Uc),Ll=K?ll||nl?Error(ll??nl):null:Q===`claude-native`?Ac:Q===`codex-native`?Nc:Q===`devin-native`?Wc:null,',
+'Fl=sl?rl??[]:gl?fl:Q===`devin-native`?ml:Q===`pi-native`?hl:Q===`antigravity-native`?omniAgy:Q===`codex-native`?pl:[],Il=$c||!K&&G!==null&&(Q===`claude-native`?kc:Q===`codex-native`?Mc:Q===`pi-native`?Fc:Q===`antigravity-native`?omniAgyLoad:Q===`devin-native`&&Uc),Ll=K?ll||nl?Error(ll??nl):null:Q===`claude-native`?Ac:Q===`codex-native`?Nc:Q===`antigravity-native`?omniAgyErr:Q===`devin-native`?Wc:null,'), (
+'Du={"claude-native":zc,"codex-native":Bc,"pi-native":Vc,"devin-native":Hc},',
+'Du={"claude-native":zc,"codex-native":Bc,"pi-native":Vc,"devin-native":Hc,"antigravity-native":omniAgyRaw},'), (
+'t.iconKind===`pi`?hl:t.iconKind===`devin`?ml:[]',
+'t.iconKind===`pi`?hl:t.iconKind===`antigravity`?omniAgy:t.iconKind===`devin`?ml:[]'), (
+'Uu=Q===`pi-native`?hl:Q===`claude-native`?fl:Q===`devin-native`?ml:Q===`codex-native`?pl:[],',
+'Uu=Q===`pi-native`?hl:Q===`antigravity-native`?omniAgy:Q===`claude-native`?fl:Q===`devin-native`?ml:Q===`codex-native`?pl:[],'), (
+'else yl?Po(n(Wi,Ui)):xl?Io(n(Ji,Qi)):bl&&Ro(n(qi,Xi))},[Qc,Q,fl,pl,hl,Hu,Yu,Le])',
+'else yl?Po(n(Wi,Ui)):xl?(Io(n(Ji,Qi)),Xo(i(omniAgy)??(t.model!=null&&omniAgy.some(e=>e.id===t.model)?t.model:``))):bl&&Ro(n(qi,Xi))},[Qc,Q,fl,pl,hl,omniAgy,Hu,Yu,Le])'), ],
 "server/static/web-ui/assets/WorkflowRunRow-DXw3PVS5.js": [(
+'function xg(e,t,n,r){if(e===`claude`||e===`codex`){',
+'function xg(e,t,n,r){if(e===`claude`||e===`codex`||e===`antigravity`){'), (
+'case`pi-native-ui`:return`pi`;default:',
+'case`pi-native-ui`:return`pi`;case`antigravity-native-ui`:return`antigravity`;default:'), (
 '?`devin`:Bi(e)?`claude`:ge(e)?`codex`:null}',
 '?`devin`:Bi(e)||Cg(e)===`antigravity-native-ui`?`claude`:ge(e)?`codex`:null}'), ],
 "server/static/web-ui/assets/index-B49m9PLB.js": [(
+'if(e===`devin`)return`Devin`;',
+'if(e===`devin`)return`Devin`;if(e===`antigravity`)return`Antigravity`;'), (
+'var bj={codex:`codex-native`,claude:`claude-native`,devin:`devin-native`};',
+'var bj={codex:`codex-native`,claude:`claude-native`,devin:`devin-native`,antigravity:`antigravity-native`};'), (
+'f=t===`claude`||t===`codex`||t===`cursor`||t===`kiro`||t===`pi`||t===`opencode`||t===`devin`||t===`acp`||t===`configured`,',
+'f=t===`claude`||t===`codex`||t===`cursor`||t===`kiro`||t===`pi`||t===`opencode`||t===`devin`||t===`antigravity`||t===`acp`||t===`configured`,'), (
+'_=l?c??u:d?t===`cursor`||t===`kiro`?c:t===`opencode`||t===`pi`||t===`devin`?c??u:null:h?u:c??u,',
+'_=l?c??u:d?t===`cursor`||t===`kiro`?c:t===`opencode`||t===`pi`||t===`devin`?c??u:t===`antigravity`?u??c:null:h?u:t===`antigravity`?u??c:c??u,'), (
+'Oe=De===`claude`?`claude-native`:De===`codex`?`codex-native`:De===`pi`?`pi-native`:null,',
+'Oe=De===`claude`?`claude-native`:De===`codex`?`codex-native`:De===`pi`?`pi-native`:De===`antigravity`?`antigravity-native`:null,'), (
 'function AN(e){return nh(e)||Mn(e)===`devin`}',
 'function AN(e){return nh(e)||Mn(e)===`devin`||e?.labels?.[`omnigent.wrapper`]===`antigravity-native-ui`}'), (
 'dp.map(e=>`${oW[V.grouping]} ${e}`)',
