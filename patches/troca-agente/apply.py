@@ -12,9 +12,12 @@ Cursor e Devin, e e removido da mensagem espelhada na interface.
 Tambem corrige a leitura das respostas do agy 1.6+, que passou a servir o RPC local
 em HTTP simples (o Omnigent 0.26.0 so tentava HTTPS e a interface ficava sem resposta).
 
+Na interface, acrescenta "Trocar de agente…" aos menus do modelo e do host; ela abre a
+janela de bifurcar que o Omnigent ja tem. Aplique DEPOIS da traducao pt-BR.
+
 Tudo ou nada: se algum trecho nao bater exatamente, nenhum arquivo e alterado.
 """
-import os, shutil, sys
+import os, shutil, subprocess, sys, tempfile
 
 VERSION = "0.26.0"
 SUFFIX = ".orig-troca-agente"
@@ -154,6 +157,32 @@ def _conversation_matches(''',
 
 def _conversation_matches(''')],
 
+"server/static/web-ui/assets/index-B49m9PLB.js": [(
+# Janela de bifurcar (ja existente) aberta a partir dos menus do campo de mensagem.
+"var wj=(0,Q.memo)(function({sessionId:e,",
+"function OmniTrocaAgente({sessionId:e,onClose:t}){let{session:n}=M_(e);return n?(0,$.jsx)(tC,"
+"{sourceSessionId:e,sourceTitle:n.title,sourceWorkspace:n.workspace,sourceHostId:n.hostId,"
+"sourceGitBranch:n.gitBranch,open:!0,onOpenChange:e=>{e||t()}},`omni-troca-${e}`):null}"
+"function OmniTrocaItem({sessionId:e,onOpen:t}){let{forkDisabledReason:n}=QS(e);"
+"return(0,$.jsx)(hy,{\"data-testid\":`omni-trocar-agente`,disabledReason:n,onSelect:t,children:`Trocar de agente…`})}"
+"var wj=(0,Q.memo)(function({sessionId:e,"), (
+# Menu do modelo
+"let T=Qv(),[E,D]=(0,Q.useState)(!1),[O,k]=(0,Q.useState)(!1),[A,j]=(0,Q.useState)(!1),[M,N]=(0,Q.useState)(null),P=(0,Q.useRef)(M)",
+"let T=Qv(),[omniTa,omniTaSet]=(0,Q.useState)(null),[E,D]=(0,Q.useState)(!1),[O,k]=(0,Q.useState)(!1),[A,j]=(0,Q.useState)(!1),[M,N]=(0,Q.useState)(null),P=(0,Q.useRef)(M)"), (
+"onBack:()=>k(!1),children:Le}):(0,$.jsx)(Eo,{",
+"onBack:()=>k(!1),children:Le}):(0,$.jsxs)($.Fragment,{children:[L&&!fd(L)&&(0,$.jsx)(OmniTrocaItem,"
+"{sessionId:L,onOpen:()=>omniTaSet(L)}),(0,$.jsx)(Eo,{"), (
+"testId:`composer-agent-edit`,configTestId:`composer-agent-config-menu`,children:Le})});return(0,$.jsxs)($.Fragment,{children:[",
+"testId:`composer-agent-edit`,configTestId:`composer-agent-config-menu`,children:Le})]})});return(0,$.jsxs)($.Fragment,{children:["
+"omniTa!==null&&omniTa===L&&(0,$.jsx)(OmniTrocaAgente,{sessionId:omniTa,onClose:()=>omniTaSet(null)}),"), (
+# Menu do host
+"function pO({sessionId:e,onReconnect:t,starting:n=!1,appearance:r=`status`,readOnly:i=!1,launch:a}){let[o,s]=(0,Q.useState)(!1),",
+"function pO({sessionId:e,onReconnect:t,starting:n=!1,appearance:r=`status`,readOnly:i=!1,launch:a}){let[omniTa,omniTaSet]=(0,Q.useState)(!1),[o,s]=(0,Q.useState)(!1),"), (
+"!i&&(w||C)&&(0,$.jsx)(hy,{disabledReason:C,onSelect:()=>s(!0),",
+"!i&&e&&!fd(e)&&(0,$.jsx)(OmniTrocaItem,{sessionId:e,onOpen:()=>omniTaSet(!0)}),!i&&(w||C)&&(0,$.jsx)(hy,{disabledReason:C,onSelect:()=>s(!0),"), (
+"]}):j,o&&w&&(0,$.jsx)(Ti,{open:!0,onOpenChange:s,sessionId:e,currentHostId:d})]})}if(!S)return null;",
+"]}):j,omniTa&&(0,$.jsx)(OmniTrocaAgente,{sessionId:e,onClose:()=>omniTaSet(!1)}),o&&w&&(0,$.jsx)(Ti,{open:!0,onOpenChange:s,sessionId:e,currentHostId:d})]})}if(!S)return null;")],
+
 "runner/native/orchestration.py": [(
 '''        raise RuntimeError(f"Invalid external_session_id for Antigravity session {session_id!r}.")
     resume = bool(external_session_id)
@@ -239,6 +268,17 @@ async def _agy_cascade_is_locally_owned(bridge_dir: Path, cascade_id: str) -> bo
 }
 
 
+def check_js(src, rel):
+    if not shutil.which("node"):
+        sys.exit("'node' nao encontrado (necessario para validar a interface). Nada foi alterado.")
+    with tempfile.TemporaryDirectory() as d:
+        path = os.path.join(d, "x.mjs")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(src)
+        if subprocess.run(["node", "--check", path], capture_output=True).returncode:
+            sys.exit(f"Erro de sintaxe ao alterar {rel}. Nada foi alterado.")
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     flags = {a for a in sys.argv[1:] if a.startswith("--")}
@@ -268,7 +308,10 @@ def main():
             if src.count(old) != 1:
                 sys.exit(f"Trecho esperado nao encontrado em {rel}. Nada foi alterado.")
             src = src.replace(old, new)
-        compile(src, path, "exec")
+        if rel.endswith(".py"):
+            compile(src, path, "exec")
+        else:
+            check_js(src, rel)
         out[path] = src
     for path, src in out.items():
         if "--dry-run" not in flags:
