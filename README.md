@@ -68,6 +68,13 @@ systemctl --user restart omnigent.service omnigent-host.service 'omnigent-host@*
 
 - **Desfazer o patch e a opção de instalar agentes:** `./instalar.sh --reverter` e reinicie. Os scripts continuam instalados; os que foram substituídos ficam salvos como `.bak`.
 - **Depois de reinstalar o Omnigent:** rode `./instalar.sh` de novo.
+- **Atualizar o patch:** rode o `./instalar.sh` novo; ele parte sempre do arquivo sem patch, então uma edição feita à mão nesses arquivos é desfeita.
+- **"A cópia do original está contaminada":** versões anteriores podiam gravar um arquivo já alterado como original. Reinstale o Omnigent e aplique de novo:
+  ```bash
+  uv tool install --force --python 3.12 "omnigent[databricks]==0.26.0"
+  ia-wsl-patch-ui
+  ```
+  Se o `ia-wsl-patch-ui` não aplicar o patch, rode `./instalar.sh`. A aba Uso volta com a atualização do IA-wsl.
 - **Depois de rodar `ia-wsl-patch-ui`** (tradução): rode `./instalar.sh` de novo, porque ele refaz a interface sem a opção "Trocar de agente…".
 - **Outra versão do Omnigent:** o patch se recusa a rodar e não altera nada. Ele precisa ser revisto para cada versão.
 
@@ -96,6 +103,8 @@ Em 21/12/2026, numa cópia isolada do Omnigent 0.26.0 com o `agy` 1.6.1 real:
 - `--reverter` devolveu os vinte e um arquivos exatamente como eram.
 
 Não foi testada a troca de máquina em sessões do Claude nem a bifurcação para outros agentes.
+
+O teste de atualização roda em cópias e usa a tradução do IA-wsl: `tests/atualizacao.sh`.
 
 ## Arquivos
 
