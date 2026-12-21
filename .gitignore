@@ -1,0 +1,6 @@
+__pycache__/
+*.bak
+*.orig*
+.env
+*.db
+config.yaml

@@ -1,0 +1,285 @@
+#!/usr/bin/env python3
+"""Leva o historico da conversa para o Antigravity (agy) no Omnigent 0.26.0.
+
+Uso:  python3 -I apply.py <site-packages/omnigent> [--revert] [--dry-run]
+
+Cobre dois casos em que o agy comecava sem contexto:
+  1. bifurcar uma sessao (ex.: Claude) escolhendo o Antigravity;
+  2. trocar de host uma sessao do Antigravity (a conversa local fica no host antigo).
+O historico vai como texto antes da primeira mensagem, como o Omnigent ja faz com
+Cursor e Devin, e e removido da mensagem espelhada na interface.
+
+Tambem corrige a leitura das respostas do agy 1.6+, que passou a servir o RPC local
+em HTTP simples (o Omnigent 0.26.0 so tentava HTTPS e a interface ficava sem resposta).
+
+Tudo ou nada: se algum trecho nao bater exatamente, nenhum arquivo e alterado.
+"""
+import os, shutil, sys
+
+VERSION = "0.26.0"
+SUFFIX = ".orig-troca-agente"
+
+EDITS = {
+"harness_plugins.py": [(
+'''        _EF.GEMINI,
+        _MF.GEMINI,
+        _AU.OWN_AUTH,
+        subagents=False,
+        interrupt=True,
+        streaming=True,
+        fork_history=_FH.NONE,
+        shell_tool_name="run_command",
+''',
+'''        _EF.GEMINI,
+        _MF.GEMINI,
+        _AU.OWN_AUTH,
+        subagents=False,
+        interrupt=True,
+        streaming=True,
+        fork_history=_FH.PREAMBLE,
+        shell_tool_name="run_command",
+''')],
+
+"inner/antigravity_native_executor.py": [(
+'''            try:
+                await asyncio.to_thread(
+                    inject_user_message_via_tui,
+                    self._bridge_dir,
+                    content=text,
+                )
+            except RuntimeError as exc:
+''',
+'''            # Carried-over history rides the first message only; it is cleared
+            # after a successful delivery so a failed one retries with it.
+            from omnigent.harnesses.devin_native.bridge import (
+                clear_fork_preamble,
+                read_fork_preamble,
+                wrap_fork_preamble,
+            )
+
+            preamble = await asyncio.to_thread(read_fork_preamble, self._bridge_dir)
+            if preamble:
+                text = wrap_fork_preamble(preamble, text)
+            try:
+                await asyncio.to_thread(
+                    inject_user_message_via_tui,
+                    self._bridge_dir,
+                    content=text,
+                )
+                if preamble:
+                    await asyncio.to_thread(clear_fork_preamble, self._bridge_dir)
+            except RuntimeError as exc:
+''')],
+
+"harnesses/antigravity_native/steps.py": [(
+'''def _user_input_text(user_input: object) -> str:
+''',
+'''# History carried into the first message (see the executor's ``_deliver``). It is
+# already in the Omnigent timeline, so the mirrored user turn drops it.
+_CARRIED_HISTORY_RE = re.compile(
+    r"\\A\\s*<omnigent_fork_history>.*?(?:</omnigent_fork_history>\\s*|\\Z)", re.DOTALL
+)
+
+
+def _user_input_text(user_input: object) -> str:
+'''), (
+'''        text = _user_input_text(step.get("userInput"))
+        if not text:
+            return []
+        return [_user_message_event(text=text)]
+''',
+'''        text = _CARRIED_HISTORY_RE.sub("", _user_input_text(step.get("userInput")), count=1)
+        if not text:
+            return []
+        return [_user_message_event(text=text)]
+''')],
+
+"harnesses/antigravity_native/rpc.py": [(
+'''def _rpc_url(port: int, method: str) -> str:
+''',
+'''# Scheme each loopback port was seen to speak. agy up to 1.5 serves connect-RPC
+# over TLS; 1.6 serves it over plain HTTP.
+_RPC_SCHEMES: dict[int, str] = {}
+
+
+def _rpc_scheme(port: int) -> str:
+    """Return ``"http"`` when *port* answers a TLS hello with plaintext, else ``"https"``."""
+    import socket
+    import ssl
+
+    if _HTTP_TRANSPORT is not None or _ASYNC_HTTP_TRANSPORT is not None:
+        return "https"
+    known = _RPC_SCHEMES.get(port)
+    if known is not None:
+        return known
+    context = ssl.create_default_context()
+    context.check_hostname = False
+    context.verify_mode = ssl.CERT_NONE
+    try:
+        with (
+            socket.create_connection((_LOOPBACK, port), timeout=_PROBE_TIMEOUT_S) as raw,
+            context.wrap_socket(raw),
+        ):
+            scheme = "https"
+    except ssl.SSLError as exc:
+        if exc.reason not in ("WRONG_VERSION_NUMBER", "HTTP_REQUEST"):
+            return "https"
+        scheme = "http"
+    except OSError:
+        return "https"  # not answering yet: do not remember a guess
+    _RPC_SCHEMES[port] = scheme
+    return scheme
+
+
+def _rpc_url(port: int, method: str) -> str:
+'''), (
+'''    return f"https://{_LOOPBACK}:{port}/{_LS_SERVICE}/{method}"
+''',
+'''    return f"{_rpc_scheme(port)}://{_LOOPBACK}:{port}/{_LS_SERVICE}/{method}"
+'''), (
+'''    except httpx.HTTPError:
+        return False
+    return response.status_code == 200
+
+
+def _conversation_matches(''',
+'''    except httpx.HTTPError:
+        return False
+    if response.status_code != 200:
+        return False
+    # Plain HTTP reaches every local web service, and some answer 200 to anything:
+    # require agy's own reply there. (Over TLS the handshake already filters them.)
+    return url.startswith("https://") or "lastExtensionHeartbeat" in response.text
+
+
+def _conversation_matches(''')],
+
+"runner/native/orchestration.py": [(
+'''        raise RuntimeError(f"Invalid external_session_id for Antigravity session {session_id!r}.")
+    resume = bool(external_session_id)
+''',
+'''        raise RuntimeError(f"Invalid external_session_id for Antigravity session {session_id!r}.")
+'''), (
+'''    # conversation id (the cold-start mints it below) instead of a prior run's.
+    clear_bridge_state(bridge_dir)
+
+    # agy's first-run onboarding wizard''',
+'''    # conversation id (the cold-start mints it below) instead of a prior run's.
+    clear_bridge_state(bridge_dir)
+
+    # agy keeps each conversation on the host that ran it. After a host switch the
+    # stored id names nothing here, so start fresh and carry the history as text.
+    if external_session_id and not await asyncio.to_thread(
+        _agy_conversation_is_local, bridge_dir, external_session_id
+    ):
+        _logger.info(
+            "Antigravity conversation %s is not on this host; starting a new one with the "
+            "session history (session=%s)",
+            external_session_id,
+            session_id,
+            extra={"session_id": session_id},
+        )
+        external_session_id = None
+    resume = bool(external_session_id)
+    if not resume:
+        await _stage_agy_carried_history(bridge_dir, session_id, server_client)
+
+    # agy's first-run onboarding wizard'''), (
+'''async def _agy_cascade_is_locally_owned(bridge_dir: Path, cascade_id: str) -> bool:
+''',
+'''def _agy_conversation_is_local(bridge_dir: Path, cascade_id: str) -> bool:
+    """Whether this host holds agy's saved conversation *cascade_id*."""
+    from omnigent.harnesses.antigravity_native.bridge import agy_conversation_db
+
+    db = agy_conversation_db(bridge_dir, cascade_id)
+    try:
+        # Any extension: agy updates itself and may rename its store files.
+        return any(entry.name.startswith(cascade_id) for entry in db.parent.iterdir())
+    except OSError:
+        return False
+
+
+async def _stage_agy_carried_history(
+    bridge_dir: Path, session_id: str, server_client: httpx.AsyncClient
+) -> None:
+    """Stage prior turns for agy's first message, if the session has any.
+
+    Best-effort: a failure only means agy starts without the earlier context.
+    """
+    from omnigent.harnesses.claude_native.main import _fetch_all_session_items_for_claude_resume
+    from omnigent.harnesses.devin_native.bridge import clear_fork_preamble, write_fork_preamble
+
+    try:
+        await asyncio.to_thread(clear_fork_preamble, bridge_dir)
+        items = await _fetch_all_session_items_for_claude_resume(server_client, session_id)
+        # An assistant turn separates real history from a new session's own prompt.
+        if _devin_has_replayable_history(items):
+            history = _cursor_fork_history_preamble(items)
+            if len(history) > _AGY_CARRIED_HISTORY_MAX_CHARS:
+                history = (
+                    "[Earlier turns omitted because the conversation is long.]\\n\\n"
+                    + history[-_AGY_CARRIED_HISTORY_MAX_CHARS:]
+                )
+            await asyncio.to_thread(write_fork_preamble, bridge_dir, history)
+    except Exception:  # context carry-over is best-effort
+        _logger.warning(
+            "antigravity-native: could not carry prior history for %s",
+            session_id,
+            exc_info=True,
+            extra={"session_id": session_id},
+        )
+
+
+#: The history is pasted into agy's terminal, so keep the newest part of a long one.
+_AGY_CARRIED_HISTORY_MAX_CHARS = 200_000
+
+
+async def _agy_cascade_is_locally_owned(bridge_dir: Path, cascade_id: str) -> bool:
+''')],
+}
+
+
+def main():
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    flags = {a for a in sys.argv[1:] if a.startswith("--")}
+    if len(args) != 1 or flags - {"--revert", "--dry-run"}:
+        sys.exit(__doc__)
+    pkg = args[0]
+    dist = os.path.join(os.path.dirname(os.path.abspath(pkg)), f"omnigent-{VERSION}.dist-info")
+    if not os.path.isdir(dist):
+        sys.exit(f"Este patch e so para o Omnigent {VERSION}. Nada foi alterado.")
+
+    if "--revert" in flags:
+        for rel in EDITS:
+            path = os.path.join(pkg, rel)
+            if os.path.exists(path + SUFFIX):
+                os.replace(path + SUFFIX, path)
+                print("restaurado:", rel)
+        return
+
+    out = {}
+    for rel, edits in EDITS.items():
+        path = os.path.join(pkg, rel)
+        src = open(path, encoding="utf-8").read()
+        if all(new in src for _, new in edits) and os.path.exists(path + SUFFIX):
+            print("ja aplicado:", rel)
+            continue
+        for old, new in edits:
+            if src.count(old) != 1:
+                sys.exit(f"Trecho esperado nao encontrado em {rel}. Nada foi alterado.")
+            src = src.replace(old, new)
+        compile(src, path, "exec")
+        out[path] = src
+    for path, src in out.items():
+        if "--dry-run" not in flags:
+            shutil.copy2(path, path + SUFFIX)
+            # Arquivo novo + rename: nao altera hardlinks do cache do uv.
+            tmp = path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                f.write(src)
+            shutil.copymode(path, tmp)
+            os.replace(tmp, path)
+        print("alterado:", os.path.relpath(path, pkg))
+
+
+main()

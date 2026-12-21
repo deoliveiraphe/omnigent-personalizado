@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Host daemon do Omnigent em foreground, ligado EXPLICITAMENTE ao servidor desta distro.
+# Uso: ia-wsl-host-run            -> host padrao (~/.omnigent, conta Claude em ~/.claude)
+#      ia-wsl-host-run <perfil>   -> host extra  (~/.omnigent-<perfil>, conta Claude em ~/.<perfil>)
+#      ex.: ia-wsl-host-run claude-2  -> aparece como outra "machine" no Omnigent, com a 2a conta do Claude.
+export PATH="$HOME/.local/bin:$HOME/.local/share/fnm:$PATH"; eval "$(fnm env --shell bash 2>/dev/null)" || true
+PERFIL="${1:-}"
+if [ -n "$PERFIL" ]; then
+  [[ "$PERFIL" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "perfil invalido: $PERFIL" >&2; exit 2; }
+  export OMNIGENT_CONFIG_HOME="$HOME/.omnigent-$PERFIL"
+  export OMNIGENT_DATA_DIR="$OMNIGENT_CONFIG_HOME"   # registro de daemons/logs separado do host padrao
+  export CLAUDE_CONFIG_DIR="$HOME/.$PERFIL"
+  [ -f "$OMNIGENT_CONFIG_HOME/config.yaml" ] || { echo "falta $OMNIGENT_CONFIG_HOME/config.yaml (rode ia-wsl-claude-perfil $PERFIL)" >&2; exit 1; }
+fi
+PORT="$("$HOME/.local/bin/ia-wsl-omni-port")" || exit 1
+exec "$HOME/.local/bin/omnigent" host --server "http://127.0.0.1:$PORT" --no-open --non-interactive

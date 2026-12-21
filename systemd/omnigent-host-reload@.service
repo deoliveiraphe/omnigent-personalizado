@@ -1,0 +1,7 @@
+[Unit]
+Description=Reinicia o host Omnigent do perfil %i apos mudanca de credenciais
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sleep 3
+ExecStartPost=/usr/bin/systemctl --user restart omnigent-host@%i.service

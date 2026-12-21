@@ -1,0 +1,9 @@
+[Unit]
+Description=Observa credenciais do Claude do perfil %i
+
+[Path]
+PathChanged=%h/.%i/.credentials.json
+Unit=omnigent-host-reload@%i.service
+
+[Install]
+WantedBy=default.target

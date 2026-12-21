@@ -1,0 +1,82 @@
+# Omnigent personalizado
+
+Personalizações que usamos por cima do [Omnigent](https://pypi.org/project/omnigent/) **0.26.0**.
+
+> **Este repositório não é o código do Omnigent.** O Omnigent é instalado normalmente, e aqui ficam só as nossas mudanças: um patch que altera cinco arquivos do pacote instalado, mais alguns scripts. Projeto pessoal, sem vínculo com os autores do Omnigent.
+
+## O que muda em relação ao original
+
+| Mudança | Omnigent 0.26.0 original | Com este repositório |
+|---|---|---|
+| Bifurcar uma sessão (ex.: Claude) para o Antigravity | O histórico aparece na tela, mas o agente começa sem contexto | O agente recebe a conversa anterior |
+| Trocar de máquina uma sessão do Antigravity | A conversa fica na máquina antiga | O histórico é reenviado na máquina nova |
+| Respostas do `agy` 1.6 na interface | Não aparecem: o `agy` passou a usar HTTP local e o Omnigent só tenta HTTPS | Aparecem; HTTPS continua funcionando |
+| Mais de uma conta do Claude no mesmo computador | Um host por instalação | Cada conta aparece como outra máquina |
+
+"Trocar de host…" e "Bifurcar sessão" **já existem no Omnigent**. O patch só faz com que funcionem direito com o Antigravity.
+
+### Outras personalizações, que ficam no IA-wsl
+
+A tradução pt-BR da interface, a aba **Uso** e a instalação completa no WSL estão em [deoliveiraphe/IA-wsl](https://github.com/deoliveiraphe/IA-wsl). Este repositório parte dessa instalação.
+
+## Como usar
+
+- **Trocar de máquina:** no campo de mensagem, clique no nome do host e em **Trocar de host…**. A sessão continua a mesma.
+- **Passar para o Antigravity (ou outro agente):** use **Bifurcar sessão** e escolha o agente. É criada uma sessão nova com o histórico, e a original fica intacta. O Omnigent não permite trocar o agente dentro da mesma sessão.
+- **Adicionar outra conta do Claude como máquina:**
+  ```bash
+  ia-wsl-claude-perfil claude-2   # cria a máquina
+  ia-wsl-login claude-2           # faz o login da conta
+  ```
+
+## Instalar
+
+Requisitos: Omnigent 0.26.0 instalado pelo [IA-wsl](https://github.com/deoliveiraphe/IA-wsl) (Python 3.12, `uv` e systemd de usuário).
+
+```bash
+git clone git@github.com:deoliveiraphe/omnigent-personalizado.git
+cd omnigent-personalizado
+./instalar.sh
+```
+
+O instalador não reinicia nada. Para as mudanças valerem, rode o comando abaixo **num terminal fora do Omnigent**, porque ele derruba as sessões abertas:
+
+```bash
+systemctl --user restart omnigent.service omnigent-host.service 'omnigent-host@*.service'
+```
+
+- **Desfazer o patch:** `./instalar.sh --reverter` e reinicie. Os scripts continuam instalados; os que foram substituídos ficam salvos como `.bak`.
+- **Depois de reinstalar o Omnigent:** rode `./instalar.sh` de novo.
+- **Outra versão do Omnigent:** o patch se recusa a rodar e não altera nada. Ele precisa ser revisto para cada versão.
+
+## Limitações
+
+- **Pasta nova no Antigravity:** o `agy` pergunta se você confia na pasta, e a primeira mensagem falha até alguém responder no terminal da sessão. Responda e envie de novo.
+- **Histórico enviado:** só o texto das mensagens, sem as ações das ferramentas, limitado aos últimos 200 mil caracteres.
+- **`agy` se atualiza sozinho:** uma versão futura pode exigir novo ajuste. O teste foi feito com a 1.6.1.
+
+## O que foi testado
+
+Em 21/12/2026, numa cópia isolada do Omnigent 0.26.0 com o `agy` 1.6.1 real:
+
+- Depois da bifurcação de uma sessão do Claude, o Antigravity lembrou uma informação que só existia no histórico, e a resposta apareceu na sessão.
+- Depois da troca de máquina, ele manteve o contexto da conversa. As duas máquinas eram hosts no mesmo computador.
+- `--reverter` devolveu os cinco arquivos exatamente como eram.
+
+Não foi testada a troca de máquina em sessões do Claude nem a bifurcação para outros agentes.
+
+## Arquivos
+
+| Caminho | Função |
+|---|---|
+| `instalar.sh` | Instala tudo ou reverte o patch |
+| `patches/troca-agente/apply.py` | Patch do Antigravity (tudo ou nada, com backup) |
+| `bin/ia-wsl-claude-perfil` | Cria uma máquina extra para outra conta do Claude |
+| `bin/ia-wsl-host-run`, `bin/ia-wsl-login` | Versões dos scripts do IA-wsl com suporte a perfis |
+| `systemd/` | Serviços das máquinas extras |
+
+Nenhum token, senha ou configuração de conta deve entrar aqui. Os logins ficam só na máquina.
+
+## Licença
+
+O Omnigent é Apache-2.0. O patch contém trechos do código dele, por isso a licença e o NOTICE originais estão em [`licenses/`](licenses/).

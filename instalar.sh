@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Instala (ou reverte) as personalizacoes do Omnigent. Nao reinicia nada.
+# Uso: ./instalar.sh             instala o patch, os scripts e as units
+#      ./instalar.sh --reverter  desfaz so o patch no pacote do Omnigent
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")"
+export PATH="$HOME/.local/bin:$PATH"
+PKG="${OMNIGENT_PKG:-$(uv tool dir)/omnigent/lib/python3.12/site-packages/omnigent}"
+[ -d "$PKG" ] || { echo "Omnigent nao encontrado em $PKG" >&2; exit 1; }
+
+case "${1:-}" in
+  --reverter) python3 -I patches/troca-agente/apply.py "$PKG" --revert ;;
+  "")
+    python3 -I patches/troca-agente/apply.py "$PKG"
+    BIN="$HOME/.local/bin"; UD="$HOME/.config/systemd/user"; mkdir -p "$BIN" "$UD"
+    for f in bin/*; do
+      d="$BIN/$(basename "$f")"
+      if [ -f "$d" ] && ! cmp -s "$f" "$d"; then cp "$d" "$d.bak"; echo "backup: $d.bak"; fi
+      install -m755 "$f" "$d"
+    done
+    install -m644 systemd/* "$UD/"
+    systemctl --user daemon-reload ;;
+  *) sed -n '2,4p' "$0"; exit 2 ;;
+esac
+echo "Pronto. Para valer, reinicie o Omnigent (derruba as sessoes abertas):"
+echo "  systemctl --user restart omnigent.service omnigent-host.service 'omnigent-host@*.service'"

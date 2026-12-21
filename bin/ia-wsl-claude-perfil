@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Cria um perfil extra do Claude como uma "machine" separada no Omnigent.
+# Uso: ia-wsl-claude-perfil claude-2 [nome-da-machine]
+set -euo pipefail
+PERFIL="${1:?uso: ia-wsl-claude-perfil <perfil> [nome]}"
+[[ "$PERFIL" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "perfil invalido" >&2; exit 2; }
+NOME="${2:-$(hostname)-$PERFIL}"
+OH="$HOME/.omnigent-$PERFIL"; CD="$HOME/.$PERFIL"
+mkdir -p "$OH" "$CD"; chmod 700 "$OH" "$CD"
+if [ ! -f "$OH/config.yaml" ]; then
+  printf 'host:\n  host_id: %s\n  name: %s\n' "$(python3 -c 'import uuid;print(uuid.uuid4().hex)')" "$NOME" > "$OH/config.yaml"
+fi
+# mesmas preferencias do Claude principal (statusline, plugins), sem credenciais
+[ -f "$CD/settings.json" ] || cp "$HOME/.claude/settings.json" "$CD/settings.json" 2>/dev/null || true
+systemctl --user daemon-reload
+systemctl --user enable --now "omnigent-host@$PERFIL.service" "omnigent-host-reload@$PERFIL.path"
+echo "Perfil $PERFIL pronto (machine: $(grep name: "$OH/config.yaml" | awk '{print $2}'))."
+echo "Agora faca o login da conta: ia-wsl-login $PERFIL"

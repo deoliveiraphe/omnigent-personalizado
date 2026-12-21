@@ -1,0 +1,12 @@
+[Unit]
+Description=Omnigent host daemon extra (perfil %i, conta Claude em ~/.%i)
+After=omnigent.service
+Requires=omnigent.service
+
+[Service]
+ExecStart=%h/.local/bin/ia-wsl-host-run %i
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target
