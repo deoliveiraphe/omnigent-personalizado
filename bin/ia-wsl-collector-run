@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Inicia o coletor de uso apontando para o servidor Omnigent DESTA distro.
+export PATH="$HOME/.local/bin:$PATH"
+PORT="$("$HOME/.local/bin/ia-wsl-omni-port")" || exit 1
+exec /usr/bin/python3 "$HOME/.local/share/ia-wsl/usage-collector/collector.py" --interval 30 --url "http://127.0.0.1:$PORT"
