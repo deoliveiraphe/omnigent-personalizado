@@ -24,6 +24,7 @@ Personalizações que usamos por cima do [Omnigent](https://pypi.org/project/omn
 | Modos de permissão no Antigravity | Só "Perguntar sempre" ou "Ignorar permissões", sem seletor durante a sessão | Seletor com os mesmos quatro modos do Claude (**Manual**, **Automático**, **Aceitar edições** e **Plano**), tanto ao criar a sessão quanto durante a conversa |
 | Trocar de máquina uma sessão do Antigravity | A conversa fica na máquina antiga | O histórico é reenviado na máquina nova |
 | Respostas do `agy` 1.6 na interface | Não aparecem: o `agy` passou a usar HTTP local e o Omnigent só tenta HTTPS | Aparecem; HTTPS continua funcionando |
+| Uso do Antigravity na aba **Uso** | Mostra "Indisponível" porque o serviço do coletor roda sem `~/.local/bin` no `PATH` e não encontra o `agy` | `ia-wsl-collector-run` inclui `~/.local/bin` no `PATH` e os limites do `agy` passam a aparecer |
 | Mais de uma conta do Claude no mesmo computador | Um host por instalação | Cada conta aparece como outra máquina |
 
 "Trocar de host…" e "Bifurcar sessão" **já existem no Omnigent**. O patch faz com que funcionem direito com o Antigravity e põe um atalho para a bifurcação no campo de mensagem.
@@ -98,7 +99,7 @@ Não foi testada a troca de máquina em sessões do Claude nem a bifurcação pa
 | `instalar.sh` | Instala tudo ou reverte o patch |
 | `patches/troca-agente/apply.py` | Patch do Antigravity e da opção no menu (tudo ou nada, com backup) |
 | `bin/ia-wsl-claude-perfil` | Cria uma máquina extra para outra conta do Claude |
-| `bin/ia-wsl-host-run`, `bin/ia-wsl-login` | Versões dos scripts do `ia-wsl` com suporte a perfis |
+| `bin/ia-wsl-host-run`, `bin/ia-wsl-login`, `bin/ia-wsl-collector-run` | Versões dos scripts do `ia-wsl` com suporte a perfis e `PATH` com `~/.local/bin` no coletor de uso |
 | `systemd/` | Serviços das máquinas extras e a opção de instalar agentes |
 | `assets/` | Ícone e imagem de capa do repositório |
 
