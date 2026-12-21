@@ -11,6 +11,7 @@ PKG="${OMNIGENT_PKG:-$(uv tool dir)/omnigent/lib/python3.12/site-packages/omnige
 case "${1:-}" in
   --reverter) python3 -I patches/troca-agente/apply.py "$PKG" --revert
     rm -f "$HOME/.config/systemd/user/omnigent.service.d/harness-install.conf"
+    rm -f "$HOME"/.config/systemd/user/omnigent-host-reload{,@}.service.d/so-login-novo.conf
     systemctl --user daemon-reload ;;
   "")
     python3 -I patches/troca-agente/apply.py "$PKG"
@@ -20,8 +21,16 @@ case "${1:-}" in
       if [ -f "$d" ] && ! cmp -s "$f" "$d"; then cp "$d" "$d.bak"; echo "backup: $d.bak"; fi
       install -m755 "$f" "$d"
     done
-    install -m644 systemd/omnigent-* "$UD/"
+    install -m644 systemd/omnigent-*.{service,path} "$UD/"
     install -Dm644 -t "$UD/omnigent.service.d" systemd/omnigent.service.d/harness-install.conf
+    for u in omnigent-host-reload omnigent-host-reload@; do
+      install -Dm644 -t "$UD/$u.service.d" "systemd/$u.service.d/so-login-novo.conf"
+    done
+    # registra os logins atuais para o observador ja valer antes do proximo reinicio
+    "$BIN/ia-wsl-host-reload" registrar
+    for d in "$HOME"/.omnigent-*; do
+      [ -f "$d/config.yaml" ] && "$BIN/ia-wsl-host-reload" registrar "${d##*/.omnigent-}"
+    done
     "$BIN/ia-wsl-agy-token" || echo "aviso: nao foi possivel ligar o login do Antigravity" >&2
     systemctl --user daemon-reload ;;
   *) sed -n '2,4p' "$0"; exit 2 ;;

@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Reinicia o host Omnigent SO quando surge um login novo. A renovacao automatica
+# de token regrava o arquivo, e reiniciar ali derruba todas as sessoes.
+# Uso: ia-wsl-host-reload registrar|verificar [perfil]
+# So verifica se os arquivos existem; nunca le o conteudo.
+set -euo pipefail
+acao="${1:-}"; perfil="${2:-}"
+estado="$HOME/.omnigent${perfil:+-$perfil}/host-logins"
+unit="omnigent-host${perfil:+@$perfil}.service"
+
+logins() {
+  [ -s "$HOME/.${perfil:-claude}/.credentials.json" ] && echo claude
+  if [ -z "$perfil" ]; then
+    [ -s "$HOME/.codex/auth.json" ] && echo codex
+    [ -s "$HOME/.gemini/antigravity-cli/antigravity-oauth-token" ] && echo agy
+  fi
+  return 0
+}
+
+case "$acao" in
+  registrar) mkdir -p "$(dirname "$estado")"; logins > "$estado" ;;
+  verificar)
+    [ -f "$estado" ] || exit 0
+    for l in $(logins); do
+      grep -qx "$l" "$estado" || { echo "login novo ($l): reiniciando $unit"; exec systemctl --user restart "$unit"; }
+    done ;;
+  *) sed -n '2,5p' "$0"; exit 2 ;;
+esac
