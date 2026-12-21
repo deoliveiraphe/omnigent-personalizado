@@ -9,7 +9,7 @@
 
 Personalizações que usamos por cima do [Omnigent](https://pypi.org/project/omnigent/) **0.26.0**.
 
-> **Este repositório não é o código do Omnigent.** O Omnigent é instalado normalmente, e aqui ficam só as nossas mudanças: um patch que altera nove arquivos do pacote instalado, mais alguns scripts. Projeto pessoal, sem vínculo com os autores do Omnigent.
+> **Este repositório não é o código do Omnigent.** O Omnigent é instalado normalmente, e aqui ficam só as nossas mudanças: um patch que altera dezoito arquivos do pacote instalado, mais alguns scripts. Projeto pessoal, sem vínculo com os autores do Omnigent.
 
 ## O que muda em relação ao original
 
@@ -21,8 +21,10 @@ Personalizações que usamos por cima do [Omnigent](https://pypi.org/project/omn
 | Instalar e conectar agentes em Configurações > Harnesses | Desligado (`harness_install`) | Ligado |
 | Bifurcar uma sessão (ex.: Claude) para o Antigravity | O histórico aparece na tela, mas o agente começa sem contexto | O agente recebe a conversa anterior |
 | Usar o Antigravity numa pasta nova | O `agy` pergunta no terminal se você confia na pasta, e a primeira mensagem falha | A pasta da sessão já entra como confiável, só naquela sessão, como o Omnigent faz com o Claude |
+| Modos de permissão no Antigravity | Só "Perguntar sempre" ou "Ignorar permissões", sem seletor durante a sessão | Seletor com os mesmos quatro modos do Claude (**Manual**, **Automático**, **Aceitar edições** e **Plano**), tanto ao criar a sessão quanto durante a conversa |
 | Trocar de máquina uma sessão do Antigravity | A conversa fica na máquina antiga | O histórico é reenviado na máquina nova |
 | Respostas do `agy` 1.6 na interface | Não aparecem: o `agy` passou a usar HTTP local e o Omnigent só tenta HTTPS | Aparecem; HTTPS continua funcionando |
+| Uso do Antigravity na aba **Uso** | Mostra "Indisponível" porque o serviço do coletor roda sem `~/.local/bin` no `PATH` e não encontra o `agy` | `ia-wsl-collector-run` inclui `~/.local/bin` no `PATH` e os limites do `agy` passam a aparecer |
 | Mais de uma conta do Claude no mesmo computador | Um host por instalação | Cada conta aparece como outra máquina |
 
 "Trocar de host…" e "Bifurcar sessão" **já existem no Omnigent**. O patch faz com que funcionem direito com o Antigravity e põe um atalho para a bifurcação no campo de mensagem.
@@ -35,6 +37,7 @@ A tradução pt-BR da interface, a aba **Uso** e a instalação completa no WSL 
 
 - **Trocar de máquina:** no campo de mensagem, clique no nome do host e em **Trocar de host…**. A sessão continua a mesma.
 - **Passar para o Antigravity (ou outro agente):** no campo de mensagem, clique no modelo (ex.: "Opus") ou no host, depois em **Trocar de agente…**, e escolha em **Agente**. É criada uma sessão nova com o histórico, e a original fica intacta. O Omnigent não permite trocar o agente dentro da mesma sessão.
+- **Modos de permissão no Antigravity:** escolha **Manual**, **Automático** (padrão em sessões novas), **Aceitar edições** ou **Plano** ao criar a sessão ou pelo seletor no campo de mensagem durante a conversa. O seletor acompanha mudanças feitas direto no terminal (`Shift+Tab`). Enquanto houver uma aprovação pendente no chat, a troca fica bloqueada; sessões abertas com "Ignorar permissões" não trocam de modo.
 - **Ordenar as sessões:** na linha **Projetos** (ou **Sessões**) da barra lateral, clique em **Ordenar**. A escolha fica salva no navegador. As fixadas mantêm a própria ordem.
 - **Instalar ou conectar um agente:** em **Configurações > Harnesses**, escolha a máquina e o agente.
   - Instalação por clique: Claude Code, Codex, OpenCode, Pi e Qwen Code.
@@ -84,7 +87,8 @@ Em 21/12/2026, numa cópia isolada do Omnigent 0.26.0 com o `agy` 1.6.1 real:
 - "Ordenar": nomes com acento e número na ordem certa, escolha mantida ao recarregar, e pasta com 30 sessões ordenada por inteiro (Chrome).
 - O ✓ e os avisos mudaram conforme o host escolhido na janela (dois hosts).
 - O Pi foi instalado pela rota que a interface usa. O login de contas pela interface não foi testado.
-- `--reverter` devolveu os nove arquivos exatamente como eram.
+- Modos de permissão do Antigravity: troca em tempo real com o `agy` real (Manual pediu aprovação no chat, Aceitar edições criou arquivo sem perguntar, Plano refletiu na interface, e a troca foi bloqueada enquanto havia aprovação pendente).
+- `--reverter` devolveu os dezoito arquivos exatamente como eram.
 
 Não foi testada a troca de máquina em sessões do Claude nem a bifurcação para outros agentes.
 
@@ -95,7 +99,7 @@ Não foi testada a troca de máquina em sessões do Claude nem a bifurcação pa
 | `instalar.sh` | Instala tudo ou reverte o patch |
 | `patches/troca-agente/apply.py` | Patch do Antigravity e da opção no menu (tudo ou nada, com backup) |
 | `bin/ia-wsl-claude-perfil` | Cria uma máquina extra para outra conta do Claude |
-| `bin/ia-wsl-host-run`, `bin/ia-wsl-login` | Versões dos scripts do `ia-wsl` com suporte a perfis |
+| `bin/ia-wsl-host-run`, `bin/ia-wsl-login`, `bin/ia-wsl-collector-run` | Versões dos scripts do `ia-wsl` com suporte a perfis e `PATH` com `~/.local/bin` no coletor de uso |
 | `systemd/` | Serviços das máquinas extras e a opção de instalar agentes |
 | `assets/` | Ícone e imagem de capa do repositório |
 
