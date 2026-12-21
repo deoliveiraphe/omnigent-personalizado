@@ -4,3 +4,11 @@ __pycache__/
 .env
 *.db
 config.yaml
+
+# Segurança e sistema (padronização)
+.env.local
+.env.*.local
+*.pem
+*.key
+.DS_Store
+Thumbs.db

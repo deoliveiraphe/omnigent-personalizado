@@ -1,6 +1,11 @@
 <p align="center"><img src="assets/icone.svg" width="128" alt="Ícone do Omnigent personalizado"></p>
 
-# Omnigent personalizado
+# Omnigent Personalizado
+
+![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&logo=python&logoColor=white)
+![Omnigent 0.26.0](https://img.shields.io/badge/Omnigent-0.26.0-111827?style=flat-square)
+![WSL 2](https://img.shields.io/badge/Ambiente-WSL_2-0078D6?style=flat-square)
+[![Licença MIT](https://img.shields.io/badge/Licen%C3%A7a-MIT_%2F_Apache--2.0-green?style=flat-square)](LICENSE)
 
 Personalizações que usamos por cima do [Omnigent](https://pypi.org/project/omnigent/) **0.26.0**.
 
@@ -22,9 +27,9 @@ Personalizações que usamos por cima do [Omnigent](https://pypi.org/project/omn
 
 "Trocar de host…" e "Bifurcar sessão" **já existem no Omnigent**. O patch faz com que funcionem direito com o Antigravity e põe um atalho para a bifurcação no campo de mensagem.
 
-### Outras personalizações, que ficam no IA-wsl
+### Outras personalizações, que ficam no `ia-wsl`
 
-A tradução pt-BR da interface, a aba **Uso** e a instalação completa no WSL estão em [deoliveiraphe/IA-wsl](https://github.com/deoliveiraphe/IA-wsl). Este repositório parte dessa instalação.
+A tradução pt-BR da interface, a aba **Uso** e a instalação completa no WSL estão em [deoliveiraphe/ia-wsl](https://github.com/deoliveiraphe/ia-wsl). Este repositório parte dessa instalação.
 
 ## Como usar
 
@@ -42,7 +47,7 @@ A tradução pt-BR da interface, a aba **Uso** e a instalação completa no WSL 
 
 ## Instalar
 
-Requisitos: Omnigent 0.26.0 instalado pelo [IA-wsl](https://github.com/deoliveiraphe/IA-wsl) (Python 3.12, `uv`, `node` e systemd de usuário).
+Requisitos: Omnigent 0.26.0 instalado pelo [ia-wsl](https://github.com/deoliveiraphe/ia-wsl) (Python 3.12, `uv`, `node` e systemd de usuário).
 
 ```bash
 git clone git@github.com:deoliveiraphe/omnigent-personalizado.git
@@ -90,12 +95,26 @@ Não foi testada a troca de máquina em sessões do Claude nem a bifurcação pa
 | `instalar.sh` | Instala tudo ou reverte o patch |
 | `patches/troca-agente/apply.py` | Patch do Antigravity e da opção no menu (tudo ou nada, com backup) |
 | `bin/ia-wsl-claude-perfil` | Cria uma máquina extra para outra conta do Claude |
-| `bin/ia-wsl-host-run`, `bin/ia-wsl-login` | Versões dos scripts do IA-wsl com suporte a perfis |
+| `bin/ia-wsl-host-run`, `bin/ia-wsl-login` | Versões dos scripts do `ia-wsl` com suporte a perfis |
 | `systemd/` | Serviços das máquinas extras e a opção de instalar agentes |
 | `assets/` | Ícone e imagem de capa do repositório |
 
 Nenhum token, senha ou configuração de conta deve entrar aqui. Os logins ficam só na máquina.
 
+---
+
+## Fluxo de Branches
+
+Este repositório adota o fluxo padrão com branches protegidas:
+
+- **`main`** — versão estável / produção (protegida contra push direto e force-push)
+- **`dev`** — branch de integração e desenvolvimento contínuo (protegida)
+- **`feat/*`**, **`fix/*`**, **`docs/*`**, **`chore/*`** — branches de trabalho criadas a partir de `dev` e integradas via Pull Request
+
+---
+
 ## Licença
 
 O Omnigent é Apache-2.0. O patch contém trechos do código dele, por isso a licença e o NOTICE originais estão em [`licenses/`](licenses/).
+
+Os scripts e documentação originais deste repositório são distribuídos sob a licença **MIT** ([LICENSE](LICENSE)).
