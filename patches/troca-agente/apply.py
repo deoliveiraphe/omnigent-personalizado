@@ -18,7 +18,7 @@ janela de bifurcar que o Omnigent ja tem. Aplique DEPOIS da traducao pt-BR.
 
 Tudo ou nada: se algum trecho nao bater exatamente, nenhum arquivo e alterado.
 """
-import os, shutil, subprocess, sys, tempfile
+import base64, csv, hashlib, os, shutil, subprocess, sys, tempfile
 
 VERSION = "0.26.0"
 SUFFIX = ".orig-troca-agente"
@@ -642,6 +642,89 @@ def check_js(src, rel):
             sys.exit(f"Erro de sintaxe ao alterar {rel}. Nada foi alterado.")
 
 
+# Hash do ultimo resultado gravado: reconhece na interface um arquivo ja alterado por outra versao.
+HASH = ".sha-troca-agente"
+
+
+def sha(text):
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def read(path):
+    with open(path, encoding="utf-8", newline="") as f:
+        return f.read()
+
+
+def read_or_none(path):
+    return read(path) if os.path.exists(path) else None
+
+
+def write(path, text, mode_from):
+    # Arquivo novo + rename: nao altera hardlinks do cache do uv.
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8", newline="") as f:
+        f.write(text)
+    shutil.copymode(mode_from, tmp)
+    os.replace(tmp, path)
+
+
+def originals(dist):
+    """sha256 que o pacote declara para cada arquivo (RECORD do wheel)."""
+    with open(os.path.join(dist, "RECORD"), encoding="utf-8", newline="") as f:
+        return {row[0]: row[1] for row in csv.reader(f) if row[1].startswith("sha256=")}
+
+
+def is_original(text, rel, record):
+    digest = base64.urlsafe_b64encode(hashlib.sha256(text.encode()).digest()).decode()
+    return record.get("omnigent/" + rel) == "sha256=" + digest.rstrip("=")
+
+
+def is_patched(path, rel, current, record):
+    """Se *current* tem o patch (desta ou de outra versao)."""
+    if rel.endswith(".py"):
+        return not is_original(current, rel, record)
+    # A interface e reescrita pela traducao, entao nao da para comparar com o RECORD.
+    if read_or_none(path + HASH) == sha(current):
+        return True
+    return any(new in current for old, new in EDITS.get(rel, []) if new not in old)
+
+
+def base_of(path, rel, record):
+    """Conteudo atual e o mesmo arquivo sem o patch, que e onde ele deve ser aplicado."""
+    current = read(path)
+    if not is_patched(path, rel, current, record):
+        return current, current
+    backup = read_or_none(path + SUFFIX)
+    bad = backup is None or (
+        not is_original(backup, rel, record)
+        if rel.endswith(".py")
+        else any(new in backup for old, new in EDITS.get(rel, []) if new not in old)
+    )
+    if bad:
+        sys.exit(
+            f"A copia do original de {rel} esta ausente ou contaminada. Nada foi alterado.\n"
+            "Para consertar, reinstale o Omnigent e aplique de novo a traducao e o patch:\n"
+            '  uv tool install --force --python 3.12 "omnigent[databricks]==0.26.0"\n'
+            "  ia-wsl-patch-ui   (ou a traducao seguida de ./instalar.sh)"
+        )
+    return current, backup
+
+
+def backed_up(pkg):
+    """Arquivos com copia do original, inclusive os de versoes anteriores do patch."""
+    for root, _dirs, files in os.walk(pkg):
+        for name in files:
+            if name.endswith(SUFFIX):
+                path = os.path.join(root, name[: -len(SUFFIX)])
+                yield path, os.path.relpath(path, pkg).replace(os.sep, "/")
+
+
+def forget(path):
+    for extra in (path + SUFFIX, path + HASH):
+        if os.path.exists(extra):
+            os.remove(extra)
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     flags = {a for a in sys.argv[1:] if a.startswith("--")}
@@ -651,47 +734,58 @@ def main():
     dist = os.path.join(os.path.dirname(os.path.abspath(pkg)), f"omnigent-{VERSION}.dist-info")
     if not os.path.isdir(dist):
         sys.exit(f"Este patch e so para o Omnigent {VERSION}. Nada foi alterado.")
+    record = originals(dist)
+    dry = "--dry-run" in flags
+    stale = {rel: path for path, rel in backed_up(pkg)}
 
     if "--revert" in flags:
-        for rel in EDITS:
-            path = os.path.join(pkg, rel)
-            if os.path.exists(path + SUFFIX):
-                os.replace(path + SUFFIX, path)
+        restore = []
+        for rel, path in stale.items():
+            current, base = base_of(path, rel, record)
+            restore.append((rel, path, current, base))
+        for rel, path, current, base in restore:
+            if dry:
+                continue
+            if current != base:
+                write(path, base, path)
                 print("restaurado:", rel)
+            forget(path)
         return
 
-    out, src_is_new = {}, {}
+    out = []
     for rel, edits in EDITS.items():
         path = os.path.join(pkg, rel)
-        src = current = open(path, encoding="utf-8").read()
-        if all(new in src for _, new in edits) and os.path.exists(path + SUFFIX):
-            print("ja aplicado:", rel)
-            continue
-        # Versao anterior deste patch: refaz a partir do backup.
-        if any(src.count(old) != 1 or new in src for old, new in edits) and os.path.exists(path + SUFFIX):
-            src = open(path + SUFFIX, encoding="utf-8").read()
-        base = src
+        stale.pop(rel, None)
+        current, base = base_of(path, rel, record)
+        src = base
         for old, new in edits:
             if src.count(old) != 1:
                 sys.exit(f"Trecho esperado nao encontrado em {rel}. Nada foi alterado.")
             src = src.replace(old, new)
-        if rel.endswith(".py"):
-            compile(src, path, "exec")
-        else:
-            check_js(src, rel)
-        out[path] = src
-        src_is_new[path] = base == current
-    for path, src in out.items():
-        if "--dry-run" not in flags:
-            if not os.path.exists(path + SUFFIX) or src_is_new[path]:
-                shutil.copy2(path, path + SUFFIX)
-            # Arquivo novo + rename: nao altera hardlinks do cache do uv.
-            tmp = path + ".tmp"
-            with open(tmp, "w", encoding="utf-8") as f:
-                f.write(src)
-            shutil.copymode(path, tmp)
-            os.replace(tmp, path)
-        print("alterado:", os.path.relpath(path, pkg))
+        if src != current:
+            if rel.endswith(".py"):
+                compile(src, path, "exec")
+            else:
+                check_js(src, rel)
+        out.append((rel, path, current, base, src))
+    # Arquivos que so uma versao anterior alterava voltam ao original.
+    dropped = [(rel, path, *base_of(path, rel, record)) for rel, path in stale.items()]
+
+    for rel, path, current, base, src in out:
+        if not dry:
+            if read_or_none(path + SUFFIX) != base:
+                write(path + SUFFIX, base, path)
+            if not rel.endswith(".py"):
+                write(path + HASH, sha(src), path)
+            if src != current:
+                write(path, src, path)
+        print("ja aplicado:" if src == current else "alterado:", rel)
+    for rel, path, current, base in dropped:
+        if not dry:
+            if current != base:
+                write(path, base, path)
+            forget(path)
+        print("restaurado:", rel)
 
 
 main()
