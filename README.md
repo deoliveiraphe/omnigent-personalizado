@@ -73,6 +73,7 @@ systemctl --user restart omnigent.service omnigent-host.service 'omnigent-host@*
 
 ## Limitações
 
+- **Login do Antigravity:** não vai junto com o repositório; faça `agy login` em cada máquina e depois reinicie o host.
 - **Confiança na pasta:** abrir uma sessão do Antigravity equivale a responder "Yes, I trust this folder" para a pasta escolhida. Não abra sessões em pastas com conteúdo de origem duvidosa.
 - **Histórico enviado:** só o texto das mensagens, sem as ações das ferramentas, limitado aos últimos 200 mil caracteres.
 - **`agy` se atualiza sozinho:** uma versão futura pode exigir novo ajuste. O teste foi feito com a 1.6.1.
@@ -102,6 +103,7 @@ Não foi testada a troca de máquina em sessões do Claude nem a bifurcação pa
 | `instalar.sh` | Instala tudo ou reverte o patch |
 | `patches/troca-agente/apply.py` | Patch do Antigravity e da opção no menu (tudo ou nada, com backup) |
 | `bin/ia-wsl-claude-perfil` | Cria uma máquina extra para outra conta do Claude |
+| `bin/ia-wsl-agy-token` | Liga `antigravity-oauth-token` ao arquivo que o `agy` grava (`-unified`), para o Antigravity logado aparecer como configurado em qualquer máquina |
 | `bin/ia-wsl-host-run`, `bin/ia-wsl-login`, `bin/ia-wsl-collector-run` | Versões dos scripts do `ia-wsl` com suporte a perfis e `PATH` com `~/.local/bin` no coletor de uso |
 | `systemd/` | Serviços das máquinas extras e a opção de instalar agentes |
 | `assets/` | Ícone e imagem de capa do repositório |

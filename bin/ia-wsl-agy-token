@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# O agy grava o login em antigravity-oauth-token-unified; o Omnigent 0.26.0 e o
+# ia-wsl-login procuram antigravity-oauth-token. Liga o nome antigo ao novo.
+# Nao le o token e nunca mexe num arquivo antigo que ja exista.
+d="$HOME/.gemini/antigravity-cli"
+[ -e "$d/antigravity-oauth-token" ] || [ -L "$d/antigravity-oauth-token" ] && exit 0
+mkdir -p -m 700 "$d" && ln -s antigravity-oauth-token-unified "$d/antigravity-oauth-token"
