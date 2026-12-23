@@ -32,6 +32,7 @@ case "${1:-}" in
       [ -f "$d/config.yaml" ] && "$BIN/ia-wsl-host-reload" registrar "${d##*/.omnigent-}"
     done
     "$BIN/ia-wsl-agy-token" || echo "aviso: nao foi possivel ligar o login do Antigravity" >&2
+    "$BIN/ia-wsl-claude-modelos"
     systemctl --user daemon-reload ;;
   *) sed -n '2,4p' "$0"; exit 2 ;;
 esac
