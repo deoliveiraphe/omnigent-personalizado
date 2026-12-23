@@ -628,7 +628,235 @@ _AGY_CARRIED_HISTORY_MAX_CHARS = 200_000
 
 async def _agy_cascade_is_locally_owned(bridge_dir: Path, cascade_id: str) -> bool:
 ''')],
+"harnesses/claude_native/main.py": [(
+r'''    return {"id": alias, "model": model, "displayName": label or alias}
+''',
+r'''    return {"id": alias, "model": model, "displayName": label or alias}
+
+
+_EXATO_MODEL_RE = re.compile(r"^claude-(opus|sonnet|haiku|fable)-(\d+)(?:-(\d{1,2}))?(\[1m\])?$")
+_EXATO_ALIASES = ("opus", "sonnet", "haiku", "fable")
+
+
+def _exato_version_label(model_id: object) -> str | None:
+    """Exact-version label for a canonical id (``claude-sonnet-5-5`` -> ``Sonnet 5.5``)."""
+    match = _EXATO_MODEL_RE.match(model_id) if isinstance(model_id, str) else None
+    if match is None:
+        return None
+    family, major, minor, one_m = match.groups()
+    label = f"{family.capitalize()} {major}.{minor}" if minor else f"{family.capitalize()} {major}"
+    return f"{label} (1M context)" if one_m else label
+
+
+def _exato_efforts(levels: object) -> list[dict[str, str]] | None:
+    """Rows' ``supportedReasoningEfforts`` from the CLI's own effort levels."""
+    if not isinstance(levels, list):
+        return None
+    names = [level for level in levels if isinstance(level, str) and level]
+    return [{"reasoningEffort": name} for name in names] or None
+
+
+def _exato_enrich_row(row: dict[str, object], cli_model: Mapping[str, object]) -> None:
+    """Name the row by its exact version, launch it by the exact id, attach its efforts."""
+    exact = _exato_version_label(row.get("model"))
+    if exact is not None:
+        row["displayName"] = exact
+        row["id"] = row["model"]
+    if cli_model.get("supportsEffort") is not False:
+        efforts = _exato_efforts(cli_model.get("supportedEffortLevels"))
+        if efforts is not None:
+            row["supportedReasoningEfforts"] = efforts
+
+
+def _exato_local_path() -> Path:
+    override = os.environ.get("OMNIGENT_CLAUDE_MODELS_FILE")
+    if override:
+        return Path(override)
+    base = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
+    return Path(base) / "omnigent-personalizado" / "claude-models.json"
+
+
+def _exato_local_signature() -> tuple[int, int] | None:
+    """Changes whenever the local catalog file does, so the cached catalog is re-probed."""
+    try:
+        stat = _exato_local_path().stat()
+    except OSError:
+        return None
+    return (stat.st_mtime_ns, stat.st_size)
+
+
+def _exato_local_models() -> list[dict[str, Any]]:
+    path = _exato_local_path()
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return []
+    except (OSError, ValueError):
+        _logger.warning("Ignoring unreadable Claude models file %s", path, exc_info=True)
+        return []
+    items = data.get("models") if isinstance(data, dict) else None
+    return [
+        item
+        for item in (items if isinstance(items, list) else [])
+        if isinstance(item, dict) and isinstance(item.get("id"), str) and item["id"].strip()
+    ]
+
+
+def _exato_version_key(row: Mapping[str, object]) -> tuple[int, int, int, int, int]:
+    """Newest version first; same version by family; rows without a version last."""
+    match = _EXATO_MODEL_RE.match(str(row.get("model") or ""))
+    if match is None:
+        return (1, 0, 0, 0, 0)
+    family, major, minor, one_m = match.groups()
+    return (0, -int(major), -int(minor or 0), _EXATO_ALIASES.index(family), 1 if one_m else 0)
+
+
+def _exato_merge_local(
+    rows: list[dict[str, object]],
+    seen_models: set[object],
+    disabled_models: frozenset[str],
+) -> list[dict[str, object]]:
+    """Add the versions listed in the local file that the CLI catalog does not return."""
+    merged = list(rows)
+    for item in _exato_local_models():
+        model_id = item["id"].strip()
+        if model_id in seen_models or model_id in disabled_models:
+            continue
+        if any(row.get("id") == model_id or row.get("model") == model_id for row in merged):
+            continue
+        label = item.get("displayName")
+        row: dict[str, object] = {
+            "id": model_id,
+            "model": model_id,
+            "displayName": label
+            if isinstance(label, str) and label.strip()
+            else _exato_version_label(model_id) or model_id,
+        }
+        efforts = _exato_efforts(item.get("efforts"))
+        if efforts is None:
+            match = _EXATO_MODEL_RE.match(model_id)
+            for other in merged:
+                other_match = _EXATO_MODEL_RE.match(str(other.get("model") or ""))
+                if match and other_match and other_match.group(1) == match.group(1):
+                    efforts = cast("list[dict[str, str]] | None", other.get("supportedReasoningEfforts"))
+                    if efforts:
+                        break
+        if efforts:
+            row["supportedReasoningEfforts"] = efforts
+        merged.append(row)
+        seen_models.add(model_id)
+    return merged
+'''), (
+r'''        row = _claude_alias_row(alias, resolution)
+''',
+r'''        row = _claude_alias_row(alias, resolution)
+        _exato_enrich_row(row, model)
+'''), (
+r'''    return ClaudeModelProbe(
+        alias_rows=alias_rows,''',
+r'''    alias_rows = sorted(
+        _exato_merge_local(alias_rows, seen_models, disabled_models), key=_exato_version_key
+    )
+    return ClaudeModelProbe(
+        alias_rows=alias_rows,'''), (
+r'''        "control-picker-v3",
+''',
+r'''        "control-picker-v3-exato-ordenado",
+        _exato_local_signature(),
+'''), (
+r'''    if catalog_contains(rows, model):
+        return True
+    if claude_config is None and _ambient_env_is_non_anthropic_gateway():
+''',
+r'''    if catalog_contains(rows, model):
+        return True
+    bare = model.lower().split("[", 1)[0]
+    if bare in _EXATO_ALIASES and any(f"claude-{bare}-" in str(row.get("model") or "") for row in rows):
+        return True
+    if claude_config is None and _ambient_env_is_non_anthropic_gateway():
+''')],
 }
+
+# Seletor exato (spec 005): esforço por modelo no Claude e família/esforço separados no Antigravity.
+_ND = "server/static/web-ui/assets/NewChatDialog-CejmfvUl.js"
+EDITS[_ND].append((
+r"""function bf(e,t,n){return e===`claude-native`?vf:""",
+r"""function omniAgyParts(e){let t=/^(.*)-(low|medium|high|xhigh)$/.exec(e||``);return t?{base:t[1],effort:t[2]}:{base:e||``,effort:null}}function omniAgyEfforts(e,t){let n=omniAgyParts(t).base;return[`low`,`medium`,`high`,`xhigh`].filter(t=>e.some(e=>omniAgyParts(e.id).base===n&&omniAgyParts(e.id).effort===t))}function omniAgyPick(e,t,n){let r=omniAgyParts(t).base;return e.find(e=>omniAgyParts(e.id).base===r&&omniAgyParts(e.id).effort===n)?.id??t}function omniAgyCollapse(e,t){let n=omniAgyParts(t).base,r=new Map;for(let i of e){let e=omniAgyParts(i.id),a=r.get(e.base);(a===void 0||(e.base===n?i.id===t:e.effort===`high`&&omniAgyParts(a.id).effort!==`high`))&&r.set(e.base,i)}return[...r.values()]}function omniAgyName(e){return e.replace(/ \((?:Low|Medium|High|XHigh)\)$/,``)}function bf(e,t,n){return e===`antigravity-native`?omniAgyEfforts(t,n).map(e=>({value:e,label:Dd(e)})):e===`claude-native`?(od(t,n||t.find(e=>e.isDefault)?.id).length?od(t,n||t.find(e=>e.isDefault)?.id).map(e=>({value:e,label:Dd(e)})):vf):"""))
+EDITS[_ND].append((
+r"""...Fl.map(e=>({key:e.id,label:by(xd(e)),checked:""",
+r"""...(Q===`antigravity-native`?omniAgyCollapse(Fl,Ho):Fl).map(e=>({key:e.id,label:Q===`antigravity-native`?omniAgyName(by(xd(e))):by(xd(e)),checked:"""))
+EDITS[_ND].append((
+r"""onSelect:e.fusion?()=>yu(e.fusion.default):()=>au(e.isDefault?hf:e.id),testId:`new-chat-landing-agent-model-${e.id}`""",
+r"""onSelect:e.fusion?()=>yu(e.fusion.default):()=>au(e.isDefault?hf:Q===`antigravity-native`?omniAgyPick(Fl,e.id,omniAgyParts(Ho).effort):e.id),testId:`new-chat-landing-agent-model-${e.id}`"""))
+EDITS[_ND].append((
+r"""choices:[{key:`__default__`,label:`Padrão`,checked:!Al&&Wo===``,disabled:Al,onSelect:()=>ou(gf),testId:`new-chat-landing-agent-effort-default`},...nu.map(e=>({key:e.value,label:e.label,checked:!Al&&Wo===e.value,disabled:Al,onSelect:()=>ou(e.value),""",
+r"""choices:[...Q===`antigravity-native`?[]:[{key:`__default__`,label:`Padrão`,checked:!Al&&Wo===``,disabled:Al,onSelect:()=>ou(gf),testId:`new-chat-landing-agent-effort-default`}],...nu.map(e=>({key:e.value,label:e.label,checked:!Al&&(Q===`antigravity-native`?omniAgyParts(Ho).effort===e.value:Wo===e.value),disabled:Al,onSelect:()=>Q===`antigravity-native`?au(omniAgyPick(Fl,Ho,e.value)):ou(e.value),"""))
+_WR = "server/static/web-ui/assets/WorkflowRunRow-DXw3PVS5.js"
+_IX = "server/static/web-ui/assets/index-B49m9PLB.js"
+_OMNI_AGY_HELPERS = r"""function omniAgyParts(e){let t=/^(.*)-(low|medium|high|xhigh)$/.exec(e||``);return t?{base:t[1],effort:t[2]}:{base:e||``,effort:null}}function omniAgyEfforts(e,t){let n=omniAgyParts(t).base;return[`low`,`medium`,`high`,`xhigh`].filter(t=>e.some(e=>omniAgyParts(e.id).base===n&&omniAgyParts(e.id).effort===t))}function omniAgyPick(e,t,n){let r=omniAgyParts(t).base;return e.find(e=>omniAgyParts(e.id).base===r&&omniAgyParts(e.id).effort===n)?.id??t}function omniAgyCollapse(e,t){let n=omniAgyParts(t).base,r=new Map;for(let i of e){let e=omniAgyParts(i.id),a=r.get(e.base);(a===void 0||(e.base===n?i.id===t:e.effort===`high`&&omniAgyParts(a.id).effort!==`high`))&&r.set(e.base,i)}return[...r.values()]}function omniAgyName(e){return e.replace(/ \((?:Low|Medium|High|XHigh)\)$/,``)}"""
+EDITS[_WR].append((
+r"""function Tg(e,t=[],n=null,r=null){switch(Cg(e)){case`claude-code-native-ui`:return vg;""",
+_OMNI_AGY_HELPERS + r"""function Tg(e,t=[],n=null,r=null){switch(Cg(e)){case`claude-code-native-ui`:return t.length&&gt(t,n).length?gt(t,n):vg;case`antigravity-native-ui`:return omniAgyEfforts(t,n);"""))
+EDITS[_WR].append((
+r"""function Dg(e,t=null){return ve(e,t)}""",
+r"""function Dg(e,t=null){return Cg(e)===`antigravity-native-ui`||ve(e,t)}"""))
+EDITS[_IX].append((
+r"""var bj={codex:`codex-native`""",
+_OMNI_AGY_HELPERS + r"""var bj={codex:`codex-native`"""))
+EDITS[_IX].append((
+r"""...re.map(e=>({key:e.id,label:bo(e),checked:!W&&(""",
+r"""...(u===`antigravity`?omniAgyCollapse(re,ie):re).map(e=>({key:e.id,label:u===`antigravity`?omniAgyName(bo(e)):bo(e),checked:!W&&("""))
+EDITS[_IX].append((
+r"""onSelect:()=>he(be(e.id)),testId:`composer-agent-model-${e.id}`""",
+r"""onSelect:()=>he(be(u===`antigravity`?omniAgyPick(re,e.id,omniAgyParts(ie).effort):e.id)),testId:`composer-agent-model-${e.id}`"""))
+EDITS[_IX].append((
+r"""Ce=c&&fe.length>0?Se(fe,U,W,ge):void 0""",
+r"""Ce=c&&fe.length>0?Se(fe,u===`antigravity`?omniAgyParts(ie).effort:U,W,u===`antigravity`?e=>he(be(omniAgyPick(re,ie,e))):ge):void 0"""))
+
+# Modelo e esforco na nova sessao tambem para agentes (Polly, Debby): so o Claude SDK tem catalogo.
+EDITS[_ND].append((
+r"""function Dd(e){""",
+r"""function omniAgOk(e,t,n){return!!e&&!t&&n===`claude-sdk`}function omniAgPick(e,t,n){return e&&e.agentId===t&&e.harness===n?e:{model:``,effort:``}}function omniAgLevels(e,t){return t?od(e,t):[`low`,`medium`,`high`,`max`]}function omniAgModel(e,t,n){return{...t,model:n,effort:omniAgLevels(e,n).includes(t.effort)?t.effort:``}}function omniAgEnd(){}function Dd(e){"""))
+EDITS[_ND].append((
+r"""Gc=Q??Bo??Z?.harness??null,""",
+r"""Gc=Q??Bo??Z?.harness??null,omniAgOn=omniAgOk(Z,Q,Gc),{data:omniAgRows,isLoading:omniAgBusy}=da(G,`claude-sdk`,omniAgOn&&Oi&&vc?.status===`online`,{poll:omniAgOn}),[omniAgSel,omniAgSetSel]=(0,J.useState)(null),omniAgCur=omniAgPick(omniAgSel,X,Gc),"""))
+# envio
+EDITS[_ND].append((
+r"""model_override:P??void 0,reasoning_effort:ce??void 0,""",
+r"""model_override:omniAgSend.model||P||void 0,reasoning_effort:omniAgSend.effort||ce||void 0,"""))
+EDITS[_ND].append((
+r""",F=Fl.find(e=>e.isDefault),le=F?.model??F?.id??null,""",
+r""",omniAgSend=omniAgOn&&!sl&&!Tl&&!M?omniAgCur:{model:``,effort:``},F=Fl.find(e=>e.isDefault),le=F?.model??F?.id??null,"""))
+# menu "editar" do agente
+EDITS[_ND].append((
+r"""models:xu,efforts:Su,extra:Cu})""",
+r"""models:!sl&&omniAgOn?{testId:`new-chat-landing-agent-models`,header:`Models`,leading:(omniAgRows??[]).length?null:(0,Y.jsx)(`div`,{className:`whitespace-normal px-2 py-1 text-xs text-muted-foreground`,children:omniAgBusy?`Carregando modelos…`:`Modelos indisponíveis; a sessão usa o modelo padrão.`}),choices:[{key:`__default__`,label:`Padrão`,checked:!omniAgCur.model,onSelect:()=>omniAgSetSel({agentId:X,harness:Gc,model:``,effort:omniAgLevels([],``).includes(omniAgCur.effort)?omniAgCur.effort:``}),testId:`new-chat-landing-agent-model-default`},...(omniAgRows??[]).map(e=>({key:e.id,label:xd(e),checked:omniAgCur.model===e.id,onSelect:()=>omniAgSetSel(omniAgModel(omniAgRows,{...omniAgCur,agentId:X,harness:Gc},e.id)),testId:`new-chat-landing-agent-model-${e.id}`,className:`whitespace-normal break-words [&>span:last-child]:min-w-0`,modelOption:e}))]}:!sl&&El&&!Q&&Gc!==`auto`&&!xu?{testId:`new-chat-landing-agent-models`,header:`Models`,leading:(0,Y.jsx)(`div`,{className:`max-w-56 whitespace-normal px-2 py-1 text-xs text-muted-foreground`,children:`Este SDK não informa a lista de modelos; a sessão usa o modelo padrão.`}),choices:[]}:xu,efforts:!sl&&omniAgOn?{testId:`new-chat-landing-agent-efforts`,header:`Effort`,choices:[``,...omniAgLevels(omniAgRows??[],omniAgCur.model)].map(e=>({key:e||`__default__`,label:e?Dd(e):`Padrão`,checked:omniAgCur.effort===e,onSelect:()=>omniAgSetSel({...omniAgCur,agentId:X,harness:Gc,effort:e}),testId:`new-chat-landing-agent-effort-${e||`default`}`}))}:Su,extra:Cu})"""))
+# trocar o SDK descarta a escolha
+EDITS[_ND].append((
+r"""su=(0,J.useCallback)((e,t)=>{gd(null),""",
+r"""su=(0,J.useCallback)((e,t)=>{omniAgSetSel(null),gd(null),"""))
+# o valor escolhido aparece no botao do agente
+EDITS[_ND].append((
+r"""Nl=Ml.filter(e=>e.label===`SDK`||e.label===`Model`||e.label===`Effort`||e.label===`Thinking level`)""",
+r"""Nl=[...Ml.filter(e=>e.label===`SDK`||e.label===`Model`||e.label===`Effort`||e.label===`Thinking level`),...omniAgOn&&!sl&&omniAgCur.model?[{label:`Modelo`,value:xd((omniAgRows??[]).find(e=>e.id===omniAgCur.model)??{id:omniAgCur.model})}]:[],...omniAgOn&&!sl&&omniAgCur.effort?[{label:`Effort`,value:Dd(omniAgCur.effort)}]:[]]"""))
+EDITS[_ND].append((
+r"""[&>svg]:hidden`,p,o&&`opacity-100`),children:`Editar`""",
+r"""[&>svg]:hidden`,p,o&&`opacity-100`),children:`Modelo e esforço`"""))
+
+# Linha do harness/agente na nova sessao: acesso sempre visivel (FR-019).
+EDITS[_ND].append((
+r"""hover:text-foreground hover:underline`,m.active||y||a?`opacity-100`:k(`opacity-0`,h?`group-hover/agent:opacity-100`:`group-focus-within/agent:opacity-100`)),children:`Editar`""",
+r"""hover:text-foreground underline`,`opacity-100`),children:`Modelo e esforço`"""))
+
+EDITS[_ND].append((
+r"""je=_e?wd(_e.value):Oe,""",
+r"""je=_e?[wd(_e.value),D.find(e=>e.label===`Modelo`)?.value,Oe].filter(Boolean).join(` · `):Oe,"""))
+
+# O patch altera a interface sem mudar o nome dos arquivos: o navegador precisa revalidar (ETag),
+# senao fica um ano com o JavaScript antigo.
+EDITS["server/app.py"] = [(
+'''_WEB_UI_ASSET_CACHE_CONTROL = "public, max-age=31536000, immutable"''',
+'''_WEB_UI_ASSET_CACHE_CONTROL = "no-cache"''')]
 
 
 def check_js(src, rel):

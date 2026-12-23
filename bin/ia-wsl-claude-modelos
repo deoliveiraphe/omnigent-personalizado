@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Cria o catalogo local de versoes do Claude usado pelo seletor do Omnigent, se ainda nao existir.
+# O que o `claude` ja lista tem prioridade; aqui entram so as versoes que ele nao devolve (ex.: 5.6).
+# Edite o arquivo quando sair modelo novo: {"id": "claude-<familia>-<maior>-<menor>", "efforts": [...]} (efforts e opcional).
+set -euo pipefail
+ARQ="${OMNIGENT_CLAUDE_MODELS_FILE:-${XDG_CONFIG_HOME:-$HOME/.config}/omnigent-personalizado/claude-models.json}"
+if [ -e "$ARQ" ]; then echo "ja existe: $ARQ (mantido)"; exit 0; fi
+mkdir -p "$(dirname "$ARQ")"
+cat > "$ARQ" <<'JSON'
+{
+  "models": [
+    { "id": "claude-opus-5-6" },
+    { "id": "claude-sonnet-5-6" },
+    { "id": "claude-fable-5-1" },
+    { "id": "claude-opus-5" },
+    { "id": "claude-sonnet-5" },
+    { "id": "claude-fable-5" },
+    { "id": "claude-opus-4-8", "efforts": ["low", "medium", "high", "max"] },
+    { "id": "claude-opus-4-7", "efforts": ["low", "medium", "high", "max"] }
+  ]
+}
+JSON
+echo "criado: $ARQ"
